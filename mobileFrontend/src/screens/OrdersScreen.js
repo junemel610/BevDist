@@ -727,10 +727,10 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
           {isNewCustomer ? (
             <View style={styles.newCustomerFields}>
               <Text style={styles.newCustomerNotice}>New customer · phone and address are optional</Text>
-              <Text style={styles.customerFieldLabel}>Tel No</Text>
-              <TextInput value={newCustomer.contact} onChangeText={value => onChangeNewCustomer('contact', value)} placeholder="Phone" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="New customer contact number, optional" keyboardType="phone-pad" style={styles.customerInput} />
               <Text style={styles.customerFieldLabel}>Address</Text>
               <TextInput value={newCustomer.address} onChangeText={value => onChangeNewCustomer('address', value)} placeholder="Address" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="New customer address, optional" style={styles.customerInput} />
+              <Text style={styles.customerFieldLabel}>Contact / Tel No</Text>
+              <TextInput value={newCustomer.contact} onChangeText={value => onChangeNewCustomer('contact', value)} placeholder="Phone" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="New customer contact number, optional" keyboardType="phone-pad" style={styles.customerInput} />
             </View>
           ) : null}
           {openAccount ? (
@@ -869,9 +869,9 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
       <ScrollView style={styles.invoicePreviewScroll} contentContainerStyle={styles.invoiceBody}>
         <View style={styles.invoiceCustomerBlock}>
           <Text style={styles.sectionLabel}>Customer details</Text>
-          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Customer Name:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.name}</Text></View>
-          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Tel No:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.contact || '—'}</Text></View>
           <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Address:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.address || '—'}</Text></View>
+          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Customer Name:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.name}</Text></View>
+          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Contact / Tel No:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.contact || '—'}</Text></View>
         </View>
 
         <View style={styles.invoiceTableHeader}>

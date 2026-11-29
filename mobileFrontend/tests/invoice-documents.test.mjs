@@ -4,7 +4,7 @@ import * as XLSX from '@redoper1/xlsx-js-style';
 import { invoiceHtml, invoiceWorkbook } from '../src/components/orders/invoiceDocuments.js';
 
 const order = {
-  invoiceNumber: 'INV-TEST', date: '2026-10-24', customer: { name: 'Store <One>', address: 'Street' },
+  invoiceNumber: 'INV-TEST', date: '2026-10-24', customer: { name: 'Store <One>', address: 'Street', contact: '09123456789' },
   items: [{ productName: 'Beverage', packLabel: 'A', quantity: 2, casePrice: 100 }],
   containerReturns: [{ kind: 'return', type: 'A <empty> & crates', quantity: 0.5, amountPerCase: 20, refundPerCase: 20, amountTotal: 10, refundTotal: 10 }],
   subtotal: 200, containerDepositTotal: 0, containerRefundTotal: 10, grandTotal: 190,
@@ -24,8 +24,10 @@ test('PDF uses the paper invoice layout and escapes customer and return labels',
   assert.match(html, /INV:<\/span><span class="meta-line">INV-TEST/);
   assert.match(html, /Date:<\/span><span class="meta-line date-line">Oct 24, 2026/);
   assert.match(html, /Customer Name:/);
-  assert.match(html, /Tel No:/);
   assert.match(html, /Address:/);
+  assert.match(html, /Contact \/ Tel No:/);
+  assert.ok(html.indexOf('Address:</span>') < html.indexOf('Customer Name:</span>'));
+  assert.ok(html.indexOf('Customer Name:</span>') < html.indexOf('Contact / Tel No:</span>'));
   assert.match(html, /<th>Product<\/th><th>QTY<\/th><th>PRICE<\/th>/);
   assert.match(html, /Return: A &lt;empty&gt; &amp; crates<span class="subline">₱20\.00 per case/);
   assert.match(html, /−₱10\.00/);
@@ -76,6 +78,11 @@ test('PDF and Excel use the same store identity, invoice details, and three-colu
   assert.equal(rows[0][0], "Mila's Store");
   assert.equal(rows[1][0], '737 San Diego St');
   assert.equal(rows[2][0], 'Sampaloc, Manila, 1008');
+  assert.deepEqual(rows.slice(8, 11).map(row => row.slice(0, 2)), [
+    ['Address:', 'Street'],
+    ['Customer Name:', 'Store <One>'],
+    ['Contact / Tel No:', '09123456789'],
+  ]);
   assert.deepEqual(rows[12], ['Product', '', 'QTY', 'PRICE']);
   assert.match(html, /<th>Product<\/th><th>QTY<\/th><th>PRICE<\/th>/);
 });

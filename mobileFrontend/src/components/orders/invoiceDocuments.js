@@ -78,9 +78,9 @@ export function invoiceHtml(order, invoice) {
       <div class="meta-block"><span>Date:</span><span class="meta-line date-line">${escapeHtml(formatInvoiceDate(order.date))}</span></div>
     </div>
     <div class="customer">
-      <div class="customer-line"><span>Customer Name:</span><span class="fill-line">${escapeHtml(order.customer.name)}</span></div>
-      <div class="customer-line"><span>Tel No:</span><span class="fill-line">${escapeHtml(order.customer.contact || '')}</span></div>
       <div class="customer-line"><span>Address:</span><span class="fill-line">${escapeHtml(order.customer.address || '')}</span></div>
+      <div class="customer-line"><span>Customer Name:</span><span class="fill-line">${escapeHtml(order.customer.name)}</span></div>
+      <div class="customer-line"><span>Contact / Tel No:</span><span class="fill-line">${escapeHtml(order.customer.contact || '')}</span></div>
     </div>
     <table><thead><tr><th>Product</th><th>QTY</th><th>PRICE</th></tr></thead><tbody>${itemRows}${adjustmentsHeading}${adjustmentRows}</tbody></table>
     <div class="totals">
@@ -112,9 +112,9 @@ export function invoiceWorkbook(order, invoice) {
     ['INV:', invoice.invoiceNumber, 'Date:', formatInvoiceDate(order.date)],
     [],
     ['Customer details'],
-    ['Customer Name:', order.customer.name],
-    ['Tel No:', order.customer.contact || ''],
     ['Address:', order.customer.address || ''],
+    ['Customer Name:', order.customer.name],
+    ['Contact / Tel No:', order.customer.contact || ''],
     [],
     ['Product', null, 'QTY', 'PRICE'],
     ...order.items.map(item => {
