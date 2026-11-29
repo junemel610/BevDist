@@ -869,8 +869,8 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
       <ScrollView style={styles.invoicePreviewScroll} contentContainerStyle={styles.invoiceBody}>
         <View style={styles.invoiceCustomerBlock}>
           <Text style={styles.sectionLabel}>Customer details</Text>
-          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Address:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.address || '—'}</Text></View>
-          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Customer Name:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.name}</Text></View>
+          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Address:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.name || '—'}</Text></View>
+          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Customer Name:</Text><Text style={styles.invoiceCustomerNameValue}>{order.customer.address || '—'}</Text></View>
           <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Contact / Tel No:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.contact || '—'}</Text></View>
         </View>
 
@@ -1160,6 +1160,7 @@ const styles = StyleSheet.create({
   invoiceCustomerLine: { minHeight: 30, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderBottomWidth: 1, borderBottomColor: theme.colors.border, paddingVertical: 4 },
   invoiceCustomerLabel: { width: 112, color: theme.colors.text, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.semibold },
   invoiceCustomerValue: { flex: 1, color: theme.colors.text, fontSize: theme.fontSize.sm },
+  invoiceCustomerNameValue: { flex: 1, color: theme.colors.text, fontSize: theme.fontSize.md, fontWeight: theme.fontWeight.bold },
   invoiceItem: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md, paddingVertical: theme.spacing.sm, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   previewQuantity: { width: 102, color: theme.colors.text, fontSize: theme.fontSize.sm, textAlign: 'center' },
   previewAmount: { width: 88, color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold, textAlign: 'right' },

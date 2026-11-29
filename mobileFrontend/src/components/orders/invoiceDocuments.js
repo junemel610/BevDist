@@ -56,6 +56,7 @@ export function invoiceHtml(order, invoice) {
     .customer-line { display:flex; gap:6px; align-items:flex-end; }
     .customer-line span:first-child { white-space:nowrap; }
     .fill-line { flex:1; min-height:19px; border-bottom:1px solid #222; }
+    .customer-primary-name .fill-line { font-size:12pt; font-weight:bold; }
     .table-heading, table { width:100%; }
     table { border-collapse:collapse; margin-top:0; table-layout:fixed; }
     th { text-align:left; padding:7px 8px 9px; font-weight:bold; border-bottom:1px solid #222; }
@@ -78,8 +79,8 @@ export function invoiceHtml(order, invoice) {
       <div class="meta-block"><span>Date:</span><span class="meta-line date-line">${escapeHtml(formatInvoiceDate(order.date))}</span></div>
     </div>
     <div class="customer">
-      <div class="customer-line"><span>Address:</span><span class="fill-line">${escapeHtml(order.customer.address || '')}</span></div>
-      <div class="customer-line"><span>Customer Name:</span><span class="fill-line">${escapeHtml(order.customer.name)}</span></div>
+      <div class="customer-line"><span>Address:</span><span class="fill-line">${escapeHtml(order.customer.name || '')}</span></div>
+      <div class="customer-line customer-primary-name"><span>Customer Name:</span><span class="fill-line">${escapeHtml(order.customer.address || '')}</span></div>
       <div class="customer-line"><span>Contact / Tel No:</span><span class="fill-line">${escapeHtml(order.customer.contact || '')}</span></div>
     </div>
     <table><thead><tr><th>Product</th><th>QTY</th><th>PRICE</th></tr></thead><tbody>${itemRows}${adjustmentsHeading}${adjustmentRows}</tbody></table>
@@ -112,8 +113,8 @@ export function invoiceWorkbook(order, invoice) {
     ['INV:', invoice.invoiceNumber, 'Date:', formatInvoiceDate(order.date)],
     [],
     ['Customer details'],
-    ['Address:', order.customer.address || ''],
-    ['Customer Name:', order.customer.name],
+    ['Address:', order.customer.name || ''],
+    ['Customer Name:', order.customer.address || ''],
     ['Contact / Tel No:', order.customer.contact || ''],
     [],
     ['Product', null, 'QTY', 'PRICE'],
