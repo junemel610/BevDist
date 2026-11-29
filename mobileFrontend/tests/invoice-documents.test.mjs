@@ -23,12 +23,12 @@ test('PDF uses the paper invoice layout and escapes customer and return labels',
   assert.match(html, /CP 09569569553, TEL: 856-70568/);
   assert.match(html, /INV:<\/span><span class="meta-line">INV-TEST/);
   assert.match(html, /Date:<\/span><span class="meta-line date-line">Oct 24, 2026/);
-  assert.match(html, /Customer Name:/);
+  assert.match(html, /Name:/);
   assert.match(html, /Address:/);
   assert.match(html, /Contact \/ Tel No:/);
-  assert.ok(html.indexOf('Address:</span>') < html.indexOf('Customer Name:</span>'));
-  assert.ok(html.indexOf('Customer Name:</span>') < html.indexOf('Contact / Tel No:</span>'));
-  assert.match(html, /customer-primary-name[^>]*><span>Customer Name:<\/span><span class="fill-line">Street<\/span>/);
+  assert.ok(html.indexOf('Address:</span>') < html.indexOf('Name:</span>'));
+  assert.ok(html.indexOf('Name:</span>') < html.indexOf('Contact / Tel No:</span>'));
+  assert.match(html, /customer-primary-name[^>]*><span>Name:<\/span><span class="fill-line">Street<\/span>/);
   assert.match(html, /<th>Product<\/th><th>QTY<\/th><th>PRICE<\/th>/);
   assert.match(html, /Return: A &lt;empty&gt; &amp; crates<span class="subline">₱20\.00 per case/);
   assert.match(html, /−₱10\.00/);
@@ -81,7 +81,7 @@ test('PDF and Excel use the same store identity, invoice details, and three-colu
   assert.equal(rows[2][0], 'Sampaloc, Manila, 1008');
   assert.deepEqual(rows.slice(8, 11).map(row => row.slice(0, 2)), [
     ['Address:', 'Store <One>'],
-    ['Customer Name:', 'Street'],
+    ['Name:', 'Street'],
     ['Contact / Tel No:', '09123456789'],
   ]);
   assert.deepEqual(rows[12], ['Product', '', 'QTY', 'PRICE']);

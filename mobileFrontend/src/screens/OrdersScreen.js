@@ -642,8 +642,8 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
             <MaterialIcons name="arrow-back" size={22} color={theme.colors.onPrimary} accessible={false} />
           </Pressable>
           <View style={styles.modalHeading}>
-            <Text style={styles.modalTitle}>Select customer</Text>
-            <Text style={styles.modalSubtitle}>{customers.length} customers · 10 per page</Text>
+            <Text style={styles.modalTitle}>Select address</Text>
+            <Text style={styles.modalSubtitle}>{customers.length} saved profiles · 10 per page</Text>
           </View>
           <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel={closeLabel} style={styles.closeButton}>
             <MaterialIcons name="close" size={22} color={theme.colors.onPrimary} accessible={false} />
@@ -651,7 +651,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
         </View>
         <View style={styles.customerPickerSearch}>
           <MaterialIcons name="search" size={20} color={theme.colors.textLight} accessible={false} />
-          <TextInput value={customerQuery} onChangeText={updateCustomerSearch} placeholder="Search name, phone, or address" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Search customers or enter a new customer name" autoFocus style={styles.customerSearchInput} />
+          <TextInput value={customerQuery} onChangeText={updateCustomerSearch} placeholder="Search address, customer, or phone" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Search addresses or enter a new address" autoFocus style={styles.customerSearchInput} />
           {!!customerQuery && <Pressable onPress={() => updateCustomerSearch('')} accessibilityRole="button" accessibilityLabel="Clear customer search" style={styles.clearSearch}><MaterialIcons name="close" size={18} color={theme.colors.textLight} accessible={false} /></Pressable>}
         </View>
         <FlatList
@@ -660,14 +660,14 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
           initialNumToRender={PAGE_SIZE}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.customerPickerList}
-          ListHeaderComponent={canOfferNewCustomerInPicker ? <Pressable onPress={createCustomerFromSearch} accessibilityRole="button" accessibilityLabel={`Create customer ${customerQuery.trim()}`} style={styles.createCustomerOption}>
+          ListHeaderComponent={canOfferNewCustomerInPicker ? <Pressable onPress={createCustomerFromSearch} accessibilityRole="button" accessibilityLabel={`Use ${customerQuery.trim()} as invoice address`} style={styles.createCustomerOption}>
             <MaterialIcons name="person-add" size={19} color={theme.colors.primary} accessible={false} />
-            <Text style={styles.createCustomerOptionText}>Add “{customerQuery.trim()}” as a new customer</Text>
+            <Text style={styles.createCustomerOptionText}>Use “{customerQuery.trim()}” as the invoice address</Text>
           </Pressable> : null}
-          ListEmptyComponent={<Text style={styles.customerPickerEmpty}>{customerQuery.trim() ? matchingCustomerDetails ? 'No customers match these details.' : 'No matching customers. Use the option above to create this profile.' : 'No customer profiles yet.'}</Text>}
+          ListEmptyComponent={<Text style={styles.customerPickerEmpty}>{customerQuery.trim() ? matchingCustomerDetails ? 'No profiles match these details.' : 'No matching profiles. Use the option above to continue with this address.' : 'No customer profiles yet.'}</Text>}
           renderItem={({ item }) => {
             const selected = item.id === customer?.id;
-            const details = [item.contact ? `Tel: ${item.contact}` : '', item.address ? `Address: ${item.address}` : ''].filter(Boolean);
+            const details = [item.address ? `Name: ${item.address}` : '', item.contact ? `Tel: ${item.contact}` : ''].filter(Boolean);
             return <Pressable onPress={() => chooseCustomer(item)} accessibilityRole="button" accessibilityState={{ selected }} {...(Platform.OS === 'web' ? { 'aria-pressed': selected } : {})} style={[styles.customerOption, selected && styles.customerOptionSelected]}>
               <View style={styles.customerOptionText}>
                 <Text style={styles.infoPrimary}>{item.name}</Text>
@@ -696,21 +696,21 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
       <InvoiceDocumentHeading invoiceNumber={invoiceNumberPreview} date={editingOrder?.date || new Date()} onClose={requestClose} closeLabel={closeLabel} />
       <ScrollView style={styles.createInvoiceScroll} contentContainerStyle={styles.createOrderBody} keyboardShouldPersistTaps="handled">
         {!editingOrder ? <View style={styles.createSection}>
-          <Text style={styles.createSectionTitle}>Customer</Text>
+          <Text style={styles.createSectionTitle}>Address <Text style={styles.requiredMarker}>· required</Text></Text>
           <View style={styles.customerSearchRow}>
             <View style={styles.customerSearchBox}>
               <MaterialIcons name="search" size={20} color={theme.colors.textLight} accessible={false} />
-              <TextInput value={customerQuery} onChangeText={updateCustomerSearch} placeholder={isNewCustomer ? 'Enter new customer name' : 'Search or type customer name'} placeholderTextColor={theme.colors.placeholder} accessibilityLabel={isNewCustomer ? 'New customer name, required' : 'Search or enter customer name'} returnKeyType="search" style={styles.customerSearchInput} />
-              {!!customerQuery && <Pressable onPress={() => updateCustomerSearch('')} accessibilityRole="button" accessibilityLabel="Clear customer search" style={styles.clearSearch}><MaterialIcons name="close" size={18} color={theme.colors.textLight} accessible={false} /></Pressable>}
+              <TextInput value={customerQuery} onChangeText={updateCustomerSearch} placeholder={isNewCustomer ? 'Enter address' : 'Search or type address'} placeholderTextColor={theme.colors.placeholder} accessibilityLabel={isNewCustomer ? 'Invoice address, required' : 'Search or enter invoice address'} returnKeyType="search" style={styles.customerSearchInput} />
+              {!!customerQuery && <Pressable onPress={() => updateCustomerSearch('')} accessibilityRole="button" accessibilityLabel="Clear address search" style={styles.clearSearch}><MaterialIcons name="close" size={18} color={theme.colors.textLight} accessible={false} /></Pressable>}
             </View>
-            <Pressable onPress={openCustomerDropdown} accessibilityRole="button" accessibilityLabel="Browse customers, paginated list" accessibilityState={{ expanded: showCustomerPicker }} style={styles.customerBrowseButton}>
+            <Pressable onPress={openCustomerDropdown} accessibilityRole="button" accessibilityLabel="Browse saved addresses, paginated list" accessibilityState={{ expanded: showCustomerPicker }} style={styles.customerBrowseButton}>
               <MaterialIcons name="arrow-drop-down" size={24} color={theme.colors.primary} accessible={false} />
             </Pressable>
           </View>
           {customerQuery.trim() && (autocompleteCustomers.length > 0 || (!isNewCustomer && canOfferNewCustomer)) && customer?.name.trim().toLocaleLowerCase() !== customerQuery.trim().toLocaleLowerCase() && <View style={styles.customerAutocomplete}>
             {autocompleteCustomers.map(option => {
-              const details = [option.contact ? `Tel: ${option.contact}` : '', option.address ? `Address: ${option.address}` : ''].filter(Boolean);
-              return <Pressable key={option.id} onPress={() => chooseCustomer(option)} accessibilityRole="button" accessibilityLabel={`Select customer ${option.name}${option.contact ? `, phone ${option.contact}` : ''}`} style={styles.customerSuggestion}>
+              const details = [option.address ? `Name: ${option.address}` : '', option.contact ? `Tel: ${option.contact}` : ''].filter(Boolean);
+              return <Pressable key={option.id} onPress={() => chooseCustomer(option)} accessibilityRole="button" accessibilityLabel={`Select address ${option.name}${option.contact ? `, phone ${option.contact}` : ''}`} style={styles.customerSuggestion}>
                 <View style={styles.customerOptionText}>
                   <Text style={styles.infoPrimary}>{option.name}</Text>
                   {details.length ? details.map(detail => <Text key={detail} style={styles.infoSecondary}>{detail}</Text>) : <Text style={styles.infoSecondary}>Profile · {option.id.slice(0, 6)}</Text>}
@@ -719,16 +719,16 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
               </Pressable>;
             })}
             {matchingCustomers.length > 5 && <Text style={styles.customerSuggestionHint}>Showing 5 of {matchingCustomers.length}. Browse the full list for more.</Text>}
-            {!isNewCustomer && canOfferNewCustomer && <Pressable onPress={createCustomerFromSearch} accessibilityRole="button" accessibilityLabel={`Create customer ${customerQuery.trim()}`} style={styles.createCustomerOption}>
+            {!isNewCustomer && canOfferNewCustomer && <Pressable onPress={createCustomerFromSearch} accessibilityRole="button" accessibilityLabel={`Use ${customerQuery.trim()} as invoice address`} style={styles.createCustomerOption}>
               <MaterialIcons name="person-add" size={19} color={theme.colors.primary} accessible={false} />
-              <Text style={styles.createCustomerOptionText}>Add “{customerQuery.trim()}” as a new customer</Text>
+              <Text style={styles.createCustomerOptionText}>Use “{customerQuery.trim()}” as the invoice address</Text>
             </Pressable>}
           </View>}
           {isNewCustomer ? (
             <View style={styles.newCustomerFields}>
-              <Text style={styles.newCustomerNotice}>New customer · phone and address are optional</Text>
-              <Text style={styles.customerFieldLabel}>Address</Text>
-              <TextInput value={newCustomer.address} onChangeText={value => onChangeNewCustomer('address', value)} placeholder="Address" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="New customer address, optional" style={styles.customerInput} />
+              <Text style={styles.newCustomerNotice}>New profile · Name and phone are optional</Text>
+              <Text style={styles.customerFieldLabel}>Name <Text style={styles.optionalMarker}>(optional)</Text></Text>
+              <TextInput value={newCustomer.address} onChangeText={value => onChangeNewCustomer('address', value)} placeholder="Name" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Name, optional" style={styles.customerInput} />
               <Text style={styles.customerFieldLabel}>Contact / Tel No</Text>
               <TextInput value={newCustomer.contact} onChangeText={value => onChangeNewCustomer('contact', value)} placeholder="Phone" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="New customer contact number, optional" keyboardType="phone-pad" style={styles.customerInput} />
             </View>
@@ -747,10 +747,10 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
           ) : null}
         </View> : (
           <View style={styles.createSection}>
-            <Text style={styles.createSectionTitle}>Customer</Text>
+            <Text style={styles.createSectionTitle}>Address</Text>
             <Text style={styles.infoPrimary}>{editingOrder.customer.name}</Text>
             {!!editingOrder.customer.contact && <Text style={styles.infoSecondary}>Tel: {editingOrder.customer.contact}</Text>}
-            {!!editingOrder.customer.address && <Text style={styles.infoSecondary}>Address: {editingOrder.customer.address}</Text>}
+            {!!editingOrder.customer.address && <Text style={styles.infoSecondary}>Name: {editingOrder.customer.address}</Text>}
             <Text style={styles.infoSecondary}>This invoice stays with its original customer.</Text>
           </View>
         )}
@@ -870,7 +870,7 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
         <View style={styles.invoiceCustomerBlock}>
           <Text style={styles.sectionLabel}>Customer details</Text>
           <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Address:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.name || '—'}</Text></View>
-          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Customer Name:</Text><Text style={styles.invoiceCustomerNameValue}>{order.customer.address || '—'}</Text></View>
+          <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Name:</Text><Text style={styles.invoiceCustomerNameValue}>{order.customer.address || '—'}</Text></View>
           <View style={styles.invoiceCustomerLine}><Text style={styles.invoiceCustomerLabel}>Contact / Tel No:</Text><Text style={styles.invoiceCustomerValue}>{order.customer.contact || '—'}</Text></View>
         </View>
 
@@ -1096,6 +1096,8 @@ const styles = StyleSheet.create({
   customerPickerList: { flexGrow: 1, gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingBottom: theme.spacing.xl },
   customerPickerEmpty: { padding: theme.spacing.lg, color: theme.colors.textLight, fontSize: theme.fontSize.sm, textAlign: 'center' },
   newCustomerNotice: { color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold, paddingVertical: theme.spacing.xs },
+  requiredMarker: { color: theme.colors.danger, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
+  optionalMarker: { color: theme.colors.textLight, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.regular },
   createCustomerOption: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.primary, borderRadius: 9, backgroundColor: theme.colors.primarySoft },
   createCustomerOptionText: { flex: 1, color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   duplicateCustomerNotice: { color: theme.colors.danger, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.medium },

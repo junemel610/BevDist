@@ -149,7 +149,7 @@ test('invoice creation blocks a duplicate new customer and directs the user to e
   await invoiceScreen({ openCreateInvoiceToken: 1 });
   await selectInvoiceProduct();
   await userEvent.press(screen.getByRole('button', { name: 'New customer' }));
-  await userEvent.type(screen.getByLabelText('New customer name, required'), ' ana store ');
+  await userEvent.type(screen.getByLabelText('Invoice address, required'), ' ana store ');
   await fireEvent.changeText(screen.getByLabelText('Cola, Case, quantity in cases'), '0.5');
   expect(screen.getByText('Ana Store already exists. Choose Existing customer and select this profile.')).toBeOnTheScreen();
   expect(screen.getAllByRole('button', { name: 'Create invoice', exact: true }).at(-1)).toBeDisabled();
