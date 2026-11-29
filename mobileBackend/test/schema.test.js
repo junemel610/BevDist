@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 15);
+  assert.equal((await migrate(pool)).length, 18);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -278,7 +278,7 @@ test('supplier receipts update exact case types once and preserve return credits
   assert.equal((await loadAppData(pool)).products.find(product => product.id === f.product).supplierCosts.B, 72);
   const stock = (await pool.query('SELECT * FROM inventory_stock WHERE product_id=$1 ORDER BY pack_code', [f.product])).rows;
   assert.deepEqual(stock.map(r => Number(r.total_stock_cases)), [2.5]);
-  await assert.rejects(pool.query('DELETE FROM supplier_order_returns WHERE supplier_order_id=$1', [id]), /immutable/);
+  await assert.rejects(pool.query('DELETE FROM supplier_order_returns WHERE supplier_order_id=$1', [id]), /Received supplier order lines can only change through the audited edit flow/);
   await assert.rejects(receiveSupplierOrder(pool, { ...input, requestKey: randomUUID(), returnedCases: [{ type: 'Crate', quantity: 1, creditPerUnit: 181 }] }, actor), /nonnegative/);
 });
 
@@ -389,7 +389,9 @@ test('catalog HTTP writes preserve history and enforce per-case stock rules', as
     assert.equal((await request(`/products/${product}`, 'DELETE')).status, 409);
     assert.equal((await request(`/products/${product}`, 'PUT', { ...input, packs: [{ packId: 'A', casePrice: 100 }] })).status, 400);
     assert.equal((await request(`/products/${product}/stock-adjustments`, 'POST', { ...stockInput, requestKey: randomUUID(), quantityDelta: -2 })).status, 400);
-    assert.equal((await request(`/products/${product}`, 'PUT', { ...input, name: 'Renamed', packs: input.packs.map(p => ({ ...p, casePrice: 300 })) })).status, 200);
+    assert.equal((await request(`/products/${product}`, 'PUT', { ...input, name: 'Renamed', stockStatusOverride: 'low', packs: input.packs.map(p => ({ ...p, casePrice: 300 })) })).status, 200);
+    assert.equal((await request(`/products/${product}`, 'PUT', { ...input, stockStatusOverride: 'unknown' })).status, 400);
+    assert.equal((await loadAppData(pool)).products.find(row => row.id === product).stockStatusOverride, 'low');
     assert.equal(Number((await one('SELECT total_amount FROM invoice_summary WHERE id=$1', [inv])).total_amount), 100);
     await transitionInvoice(pool, inv, 'cancel', 'Test cancellation');
     assert.equal((await request(`/products/${product}/stock-adjustments`, 'POST', { ...stockInput, requestKey: randomUUID(), quantityDelta: -2 })).status, 201);
@@ -431,6 +433,28 @@ test('inventory form saves stock and prices atomically and rejects stale counts'
   const count = Number((await one('SELECT count(*) FROM suppliers')).count);
   await assert.rejects(saveProduct(pool, null, { name: 'Broken', supplierName: `Rollback supplier ${randomUUID()}`, stockReason: 'Count', packs: [{ packId: 'INVALID', casePrice: 10 }] }, actor));
   assert.equal(Number((await one('SELECT count(*) FROM suppliers')).count), count);
+});
+
+test('product rename and manual stock status persist without changing stock or invoice snapshots', async () => {
+  const { saveProduct } = require('../services/catalogService');
+  const f = await fixture(5);
+  const invoiceId = await invoice(f, 1);
+  await saveProduct(pool, f.product, {
+    name: 'Renamed beverage', supplierId: f.supplier, stockStatusOverride: 'out',
+    packs: [{ packId: 'B', casePrice: 100, totalStock: 5, expectedStock: 5 }],
+  }, actor);
+
+  const snapshot = await loadAppData(pool);
+  const product = snapshot.products.find(row => row.id === f.product);
+  assert.equal(product.name, 'Renamed beverage');
+  assert.equal(product.stockStatusOverride, 'out');
+  assert.equal(product.stockByCasePack.B.totalStock, 5);
+  assert.equal(snapshot.orders.find(row => row.id === invoiceId).items[0].productName, 'Test beverage');
+  await saveProduct(pool, f.product, {
+    name: 'Renamed beverage', supplierId: f.supplier, stockStatusOverride: null,
+    packs: [{ packId: 'B', casePrice: 100, totalStock: 5, expectedStock: 5 }],
+  }, actor);
+  assert.equal((await loadAppData(pool)).products.find(row => row.id === f.product).stockStatusOverride, null);
 });
 
 test('the catalog enforces one generic case unit', async () => {
@@ -580,7 +604,7 @@ test('HTTP boundary rejects invalid business inputs without changing invoice or 
 
 test('health, routing and body-parser errors have safe responses', async () => withApi(async ({ request, base, token }) => {
   assert.deepEqual(await (await request('/health')).json(), { status: 'ok', database: 'connected' });
-  assert.equal((await request('/unknown')).status, 404);
+  assert.equal((await request('/unknown', 'POST')).status, 404);
   const malformed = await fetch(base + '/invoices', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{' });
   assert.equal(malformed.status, 400);
   const oversized = await fetch(base + '/customers', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ name: 'x'.repeat(140000) }) });

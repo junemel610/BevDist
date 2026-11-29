@@ -58,12 +58,15 @@ const profile = body => body && text(body.name)
   && [body.contact, body.address].every(value => value == null || (typeof value === 'string' && value.length <= 500));
 const profileBody = validate(req => profile(req.body), 'Provide a name and valid contact details');
 const productBody = validate(req => req.body && text(req.body.name) && (uuid(req.body.supplierId) || (!req.body.supplierId && text(req.body.supplierName)))
+  && (req.body.stockStatusOverride == null || ['healthy', 'low', 'out'].includes(req.body.stockStatusOverride))
   && list(req.body.packs, p => p && p.packId === 'B' && amount(p.casePrice) && Number(p.casePrice) > 0
     && (p.supplierCostPerCase == null || (amount(p.supplierCostPerCase) && Number(p.supplierCostPerCase) > 0))
     && (p.lowStockThreshold == null || (amount(p.lowStockThreshold) && Number(p.lowStockThreshold) <= 99999999.5 && Number.isInteger(Number(p.lowStockThreshold) * 2))), true)
   && req.body.packs.every(p => p.totalStock == null || (amount(p.totalStock) && Number(p.totalStock) <= 99999999.5
-    && Number.isInteger(Number(p.totalStock) * 2) && text(req.body.stockReason)
-    && (!req.params.id || (amount(p.expectedStock) && Number.isInteger(Number(p.expectedStock) * 2)))))
+    && Number.isInteger(Number(p.totalStock) * 2)
+    && (!req.params.id || (amount(p.expectedStock) && Number.isInteger(Number(p.expectedStock) * 2)
+      && (Number(p.totalStock) === Number(p.expectedStock) || text(req.body.stockReason))))
+    && (req.params.id || text(req.body.stockReason))))
   && req.body.packs.length === 1, 'Use the generic case unit with a valid price and threshold');
 const stockBody = validate(req => req.body && uuid(req.body.requestKey) && req.body.packId === 'B' && text(req.body.reason)
   && ['string', 'number'].includes(typeof req.body.quantityDelta) && /^-?\d+(\.\d{1,2})?$/.test(String(req.body.quantityDelta))

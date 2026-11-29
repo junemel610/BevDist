@@ -35,7 +35,7 @@ async function lockProduct(client, id) {
   await client.query('SELECT pack_code FROM product_case_packs WHERE product_id=$1 ORDER BY pack_code FOR UPDATE', [id]);
 }
 
-async function saveProduct(pool, id, { name, supplierId, supplierName, packs, stockReason }, actorId) {
+async function saveProduct(pool, id, { name, supplierId, supplierName, packs, stockReason = '', stockStatusOverride = null }, actorId) {
   return transaction(pool, async client => {
     if (!Array.isArray(packs) || packs.length !== 1 || packs[0].packId !== 'B') {
       throw new HttpError(400, 'Products use one generic case unit.');
@@ -54,7 +54,7 @@ async function saveProduct(pool, id, { name, supplierId, supplierName, packs, st
       const removed = await client.query(`SELECT pack_code FROM inventory_stock WHERE product_id=$1
         AND is_active AND NOT (pack_code=ANY($2::text[])) AND (total_stock_cases<>0 OR reserved_stock_cases<>0)`, [id, packs.map(p => p.packId)]);
       if (removed.rowCount) throw new HttpError(409, 'Case types with stock or reservations cannot be removed');
-      await client.query('UPDATE products SET name=$2,supplier_id=$3 WHERE id=$1', [id, name.trim(), supplierId]);
+      await client.query('UPDATE products SET name=$2,supplier_id=$3,stock_status_override=$4 WHERE id=$1', [id, name.trim(), supplierId, stockStatusOverride]);
       await client.query('UPDATE product_case_packs SET is_active=false WHERE product_id=$1', [id]);
     } else {
       id = (await client.query('INSERT INTO products(name,supplier_id) VALUES ($1,$2) RETURNING id', [name.trim(), supplierId])).rows[0].id;
