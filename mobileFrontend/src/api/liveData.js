@@ -53,6 +53,7 @@ export function createLiveData(api, randomUUID) {
         name: profile.name || original?.name,
         supplierId: profile.supplierId || original?.supplierId,
         supplierName: profile.supplier,
+        stockStatusOverride: profile.stockStatusOverride ?? null,
         stockReason: profile.stockReason,
         packs: profile.casePackIds.map(packId => ({
           packId, casePrice: Number(profile.casePrices[packId]),

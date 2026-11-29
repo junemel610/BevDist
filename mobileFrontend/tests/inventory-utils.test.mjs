@@ -48,6 +48,15 @@ test('inventory status reflects the standardized case quantity', () => {
   assert.deepEqual(filterInventoryProducts([product], { status: 'low' }), [product]);
 });
 
+test('manual stock status overrides the displayed status without changing stock quantities', () => {
+  const product = { name: 'Cola', supplier: 'Coca-Cola', casePackIds: ['B'], stockStatusOverride: 'healthy', stockByCasePack: { B: { totalStock: 0, reservedStock: 0 } } };
+  assert.equal(productStockState(product), 'healthy');
+  assert.deepEqual(filterInventoryProducts([product], { status: 'healthy' }), [product]);
+  assert.deepEqual(filterInventoryProducts([product], { status: 'out' }), []);
+  assert.equal(availableStock(product, 'B'), 0);
+  assert.equal(productStockState({ ...product, stockStatusOverride: null }), 'out');
+});
+
 test('new products save generic case quantities with a direct case price', () => {
   const { product, error } = createProductProfile(products, {
     name: 'New Pack Drink', supplier: 'Local supplier',

@@ -48,6 +48,7 @@ export function InventoryScreen({ navigation, route }) {
   const [editingProduct, setEditingProduct] = useState(null);
   const [addingProduct, setAddingProduct] = useState(false);
   const [productName, setProductName] = useState('');
+  const [stockStatusOverride, setStockStatusOverride] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [supplierMode, setSupplierMode] = useState('existing');
   const [selectedSupplierId, setSelectedSupplierId] = useState('');
@@ -91,6 +92,8 @@ export function InventoryScreen({ navigation, route }) {
     setAddingProduct(false);
     setStockReason('');
     setEditingProduct(product);
+    setProductName(product.name || '');
+    setStockStatusOverride(product.stockStatusOverride || '');
     const pack = casePacksForProduct(product).find(entry => entry.id === 'B');
     setCasePackIds(['B']);
     setCasePrices({ B: pack?.casePrice ? String(pack.casePrice) : '' });
@@ -108,6 +111,7 @@ export function InventoryScreen({ navigation, route }) {
     setStockReason('Opening stock count');
     setEditingProduct({ name: 'New product', reservedStock: 0 });
     setProductName(prefill.name || '');
+    setStockStatusOverride('');
     const supplierMatch = prefill.supplier && savedSuppliers.find(supplier => supplier.name.toLocaleLowerCase().replace(/[^a-z0-9]/g, '') === prefill.supplier.toLocaleLowerCase().replace(/[^a-z0-9]/g, ''));
     setSupplierName(supplierMatch ? '' : (prefill.supplier || ''));
     setSupplierMode(supplierMatch || (!prefill.supplier && savedSuppliers.length) ? 'existing' : 'new');
@@ -134,9 +138,9 @@ export function InventoryScreen({ navigation, route }) {
   }, [navigation, products, route?.params?.setupProduct, route?.params?.setupProductToken, startAdding, startEditing]);
 
   const saveProduct = () => {
-    if (!stockReason.trim()) { setError('Enter a reason for this stock count.'); return; }
     const normalizedStock = Object.fromEntries(selectedCasePackIds.map(id => [id, { totalStock: Number(stockByCasePack[id]) }]));
     if (addingProduct) {
+      if (!stockReason.trim()) { setError('Enter a reason for this stock count.'); return; }
       if (supplierMode === 'new' && savedSuppliers.some(supplier => supplier.name.trim().toLocaleLowerCase() === productSupplier.toLocaleLowerCase())) {
         setError('This supplier is already saved. Choose Existing supplier.'); return;
       }
@@ -177,13 +181,16 @@ export function InventoryScreen({ navigation, route }) {
       setError('Enter stock in half-case steps at least as high as reserved stock, and a price greater than ₱0.');
       return;
     }
+    if (!productName.trim()) { setError('Enter a product name.'); return; }
+    const stockCountChanged = selectedCasePackIds.some(id => Number(normalizedStock[id]?.totalStock) !== stockForCasePack(editingProduct, id).totalStock);
+    if (stockCountChanged && !stockReason.trim()) { setError('Enter a reason for the stock count change.'); return; }
     const priceSummary = selectedCasePackIds.map(id => `${id}: ${formatCaseQuantity(stockByCasePack[id] || 0)} cases · selling ${formatPeso(casePrices[id])}/case · supplier cost ${formatPeso(supplierCosts[id] || casePrices[id])}/case`).join(' · ');
     confirmAction({
       title: 'Save inventory changes?',
-      message: `${editingProduct.name}: ${priceSummary}.`,
+      message: `${editingProduct.name}${productName.trim() !== editingProduct.name ? ` → ${productName.trim()}` : ''}: ${priceSummary}.`,
       confirmLabel: 'Save changes',
       onConfirm: async () => {
-        const updated = await updateProductInventory(editingProduct.id, { stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), stockReason }, editingProduct);
+        const updated = await updateProductInventory(editingProduct.id, { name: productName.trim(), stockStatusOverride: stockStatusOverride || null, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), stockReason }, editingProduct);
         if (!updated) {
           setError('Could not save these inventory values. Check them and try again.');
           return;
@@ -326,10 +333,10 @@ export function InventoryScreen({ navigation, route }) {
               </Pressable>
             </View>
             <ScrollView style={styles.editorFields} keyboardShouldPersistTaps="handled">
+              <Text style={styles.fieldLabel}>Product name</Text>
+              <TextInput value={productName} onChangeText={value => { setProductName(value); setError(''); }} placeholder="Product name" placeholderTextColor={theme.colors.placeholder} accessibilityLabel={addingProduct ? 'Product name' : 'Edit product name'} style={styles.fieldInput} />
               {addingProduct ? (
                 <>
-                  <Text style={styles.fieldLabel}>Product name</Text>
-                  <TextInput value={productName} onChangeText={value => { setProductName(value); setError(''); }} placeholder="Product name" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Product name" style={styles.fieldInput} />
                   <Text style={[styles.fieldLabel, styles.priceLabel]}>Supplier</Text>
                   <View style={styles.caseTypeOptions}>
                     {[['existing', 'Existing supplier'], ['new', 'New supplier']].map(([mode, label]) => (
@@ -358,6 +365,19 @@ export function InventoryScreen({ navigation, route }) {
 
                 </>
               ) : null}
+              {!addingProduct ? <>
+                <View style={styles.sectionDivider} />
+                <Text style={styles.fieldLabel}>Stock status</Text>
+                <Text style={styles.helperText}>Set a manual label; stock quantities are unchanged.</Text>
+                <View style={styles.caseTypeOptions}>
+                  {[['', 'Automatic'], ['healthy', 'In stock'], ['low', 'Low stock'], ['out', 'Out of stock']].map(([value, label]) => (
+                    <Pressable key={label} onPress={() => setStockStatusOverride(value)} accessibilityRole="radio" accessibilityState={{ checked: stockStatusOverride === value }} style={[styles.caseTypeChip, stockStatusOverride === value && styles.caseTypeChipSelected]}>
+                      <MaterialIcons name={stockStatusOverride === value ? 'radio-button-checked' : 'radio-button-unchecked'} size={18} color={theme.colors.primary} accessible={false} />
+                      <Text style={styles.caseTypeText}>{label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </> : null}
               <View style={styles.sectionDivider} />
               <Text style={[styles.fieldLabel, styles.priceLabel]}>Unit</Text>
               <View style={[styles.caseTypeChip, styles.caseTypeChipSelected, styles.fixedCaseType]}>
@@ -416,9 +436,9 @@ export function InventoryScreen({ navigation, route }) {
                 );
               })}
               <View style={styles.sectionDivider} />
-              <Text style={styles.fieldLabel}>Stock count reason</Text>
-              <TextInput value={stockReason} onChangeText={setStockReason} placeholder="Reason" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Stock count reason" style={styles.fieldInput} />
-              <Text style={styles.helperText}>{addingProduct ? 'Enter starting stock in half-case or whole-case amounts.' : 'Available stock is physical stock less reserved cases.'}</Text>
+              <Text style={styles.fieldLabel}>{addingProduct ? 'Stock count reason' : 'Stock count reason (if changing quantity)'}</Text>
+              <TextInput value={stockReason} onChangeText={setStockReason} placeholder={addingProduct ? 'Reason' : 'Optional unless stock changes'} placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Stock count reason" style={styles.fieldInput} />
+              <Text style={styles.helperText}>{addingProduct ? 'Enter starting stock in half-case or whole-case amounts.' : 'Available stock is physical stock less reserved cases. Manual status changes do not alter quantities.'}</Text>
               {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
             </ScrollView>
             <View style={styles.modalActions}>
@@ -477,7 +497,7 @@ const InventoryCard = memo(function InventoryCard({ product, onEdit }) {
         {packs.map(pack => {
           const stock = stockForCasePack(product, pack.id);
           const packAvailable = stock.totalStock - stock.reservedStock;
-          const packState = STATUS[stockState(packAvailable)];
+          const packState = STATUS[product.stockStatusOverride || stockState(packAvailable)];
           return (
             <View key={pack.id} style={styles.caseStockSummary} accessible accessibilityLabel={`${casePackDisplay(pack)}. ${packState.label}. ${formatCaseQuantity(packAvailable)} available, ${formatCaseQuantity(stock.reservedStock)} reserved, ${formatCaseQuantity(stock.totalStock)} total. Selling price ${pack.casePrice == null ? 'not set' : `${formatPeso(pack.casePrice)} per case`}${product.supplierCosts?.[pack.id] == null ? '' : `; supplier cost ${formatPeso(product.supplierCosts[pack.id])} per case`}`}>
               <View style={styles.caseStockSummaryHeading}>

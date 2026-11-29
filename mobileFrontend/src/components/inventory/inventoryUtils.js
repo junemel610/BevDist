@@ -13,6 +13,7 @@ export const canDeleteProduct = product => Object.values(product.stockByCasePack
 
 export const stockState = amount => amount <= 0 ? 'out' : amount <= 15 ? 'low' : 'healthy';
 export const productStockState = product => {
+  if (['healthy', 'low', 'out'].includes(product?.stockStatusOverride)) return product.stockStatusOverride;
   const states = (product.casePackIds || []).map(id => stockState(availableStock(product, id)));
   return states.length && states.every(state => state === 'out') ? 'out'
     : states.some(state => state !== 'healthy') ? 'low' : stockState(availableStock(product));

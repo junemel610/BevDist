@@ -166,7 +166,7 @@ export function AppProvider({ children }) {
 
   const getLowStockCount = useCallback(() => {
     return products.reduce((count, product) => count + product.casePackIds.filter(packId => (
-      stockState(getAvailableStock(product.id, packId)) !== 'healthy'
+      (product.stockStatusOverride || stockState(getAvailableStock(product.id, packId))) !== 'healthy'
     )).length, 0);
   }, [products, getAvailableStock]);
 

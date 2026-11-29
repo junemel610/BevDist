@@ -63,6 +63,25 @@ test('stale inventory counts fail atomically and refresh loads the new physical 
   await expect(page.getByLabel('Case quantity in cases', { exact: true })).toHaveValue('21');
 });
 
+test('inventory edits persist a product rename and manual status without changing stock', async ({ page, request }) => {
+  const data = await business(request);
+  const original = (await data.snapshot()).products.find(product => product.id === data.product.id);
+  await signIn(page); await tab(page, 'Stock');
+  await page.getByLabel('Search inventory by product or supplier').fill(data.product.name);
+  await page.getByRole('button', { name: `Edit ${data.product.name} inventory` }).click();
+  await page.getByLabel('Edit product name', { exact: true }).fill(`Renamed ${data.product.name}`);
+  await page.getByText('Low stock', { exact: true }).last().click();
+  await confirm(page, () => page.getByRole('button', { name: 'Save changes' }).click());
+
+  await expect.poll(async () => (await data.snapshot()).products.find(product => product.id === data.product.id).name).toBe(`Renamed ${data.product.name}`);
+  const renamed = (await data.snapshot()).products.find(product => product.id === data.product.id);
+  expect(renamed.stockStatusOverride).toBe('low');
+  expect(renamed.stockByCasePack.B.totalStock).toBe(original.stockByCasePack.B.totalStock);
+  await page.getByLabel('Search inventory by product or supplier').fill(renamed.name);
+  await page.getByRole('button', { name: /^Low stock/ }).click();
+  await expect(page.getByRole('button', { name: `Edit ${renamed.name} inventory` })).toBeVisible();
+});
+
 test('stock status, supplier filters, search and clear return the matching products', async ({ page, request }) => {
   const data = await business(request), saved = (await data.snapshot()).products.find(p => p.id === data.product.id);
   for (const [suffix, stock] of [['Low', 1], ['Empty', 0]]) await data.post('/products', { name: `${suffix} ${data.product.name}`, supplierId: saved.supplierId, stockReason: 'Filter fixture', packs: [{ packId: 'B', casePrice: 100, totalStock: stock }] });

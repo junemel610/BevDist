@@ -70,6 +70,18 @@ test('inventory starts supplier cost at selling price and saves later edits inde
   }));
 });
 
+test('inventory editor saves a renamed product and manual status without requiring a stock count reason', async () => {
+  await render(<InventoryScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Edit Cola inventory', exact: true }));
+  await fill('Edit product name', 'Cola Zero');
+  await fireEvent.press(screen.getByRole('radio', { name: 'Low stock', exact: true }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Save changes', exact: true }));
+  await confirm();
+  expect(app.updateProductInventory).toHaveBeenCalledWith('product-1', expect.objectContaining({
+    name: 'Cola Zero', stockStatusOverride: 'low', stockByCasePack: { B: { totalStock: 10 } },
+  }), expect.objectContaining({ id: 'product-1', name: 'Cola' }));
+});
+
 test('stock supplier search includes suppliers without products and saves their ID after confirmation', async () => {
   app.suppliers.push({ id: 'supplier-2', name: 'Empty Supplier' });
   await stockForm();
