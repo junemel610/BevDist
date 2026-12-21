@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 19);
+  assert.equal((await migrate(pool)).length, 20);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -63,12 +63,12 @@ test('migrations are repeatable and seed the saved product directory with curren
     { code: 'B', label: 'Case' },
   ]);
   assert.equal((await one('SELECT count(*) AS count FROM suppliers')).count, '6');
-  assert.equal((await one('SELECT count(*) AS count FROM products')).count, '51');
-  assert.equal((await one('SELECT count(*) AS count FROM product_case_packs WHERE pack_code=\'B\' AND case_price IS NULL')).count, '2');
+  assert.equal((await one('SELECT count(*) AS count FROM products')).count, '54');
+  assert.equal((await one('SELECT count(*) AS count FROM product_case_packs WHERE pack_code=\'B\' AND case_price IS NULL')).count, '5');
   assert.equal((await one('SELECT count(*) AS count FROM inventory_movements')).count, '0');
   const catalog = await loadAppData(pool);
   assert.equal(catalog.suppliers.length, 6);
-  assert.equal(catalog.products.length, 51);
+  assert.equal(catalog.products.length, 54);
   const cokeTall = catalog.products.find(product => product.name === 'Coke Tall 8oz');
   assert.equal(cokeTall.casePrices.B, 206);
   assert.equal(cokeTall.supplierCosts.B, 171);
@@ -86,18 +86,23 @@ test('migrations are repeatable and seed the saved product directory with curren
   assert.equal(minuteMaid.supplierCosts.B, 125);
   assert.equal(catalog.products.some(product => product.name === 'Wilkins-330'), false);
   assert.equal((await one('SELECT count(*) AS count FROM returned_case_types')).count, '0');
-  const thresholds = await pool.query(`SELECT p.name, pc.low_stock_threshold_cases AS threshold
-    FROM products p JOIN product_case_packs pc ON pc.product_id=p.id AND pc.pack_code='B'
-    WHERE p.name IN ('Coke Tall 8oz','Coke Kasalo','Mountain Dew Neon','Sting','RC 8oz','San Mig Beer','Red Horse 1L')
+  const thresholds = await pool.query(`SELECT p.name, s.name AS supplier, pc.low_stock_threshold_cases AS threshold
+    FROM products p JOIN suppliers s ON s.id=p.supplier_id
+    JOIN product_case_packs pc ON pc.product_id=p.id AND pc.pack_code='B'
+    WHERE p.name IN ('Coke Tall 8oz','Coke Kasalo','Mountain Dew Neon','Sting','RC 8oz','San Mig Beer','Red Horse 1L','Cobra Yellow','Cobra Green','Cobra Red','Super Strong')
     ORDER BY p.name`);
   assert.deepEqual(thresholds.rows, [
-    { name: 'Coke Kasalo', threshold: '30' },
-    { name: 'Coke Tall 8oz', threshold: '30' },
-    { name: 'Mountain Dew Neon', threshold: '5' },
-    { name: 'RC 8oz', threshold: '5' },
-    { name: 'Red Horse 1L', threshold: '30' },
-    { name: 'San Mig Beer', threshold: '5' },
-    { name: 'Sting', threshold: '10' },
+    { name: 'Coke Kasalo', supplier: 'Coca-Cola', threshold: '30' },
+    { name: 'Coke Tall 8oz', supplier: 'Coca-Cola', threshold: '30' },
+    { name: 'Cobra Green', supplier: 'Asia Brewery', threshold: '5' },
+    { name: 'Cobra Red', supplier: 'Asia Brewery', threshold: '2' },
+    { name: 'Cobra Yellow', supplier: 'Asia Brewery', threshold: '10' },
+    { name: 'Mountain Dew Neon', supplier: 'Pepsi', threshold: '5' },
+    { name: 'RC 8oz', supplier: 'ARC Product', threshold: '5' },
+    { name: 'Red Horse 1L', supplier: 'San Miguel', threshold: '30' },
+    { name: 'San Mig Beer', supplier: 'San Miguel', threshold: '5' },
+    { name: 'Sting', supplier: 'Pepsi', threshold: '10' },
+    { name: 'Super Strong', supplier: 'San Miguel', threshold: '2' },
   ]);
 });
 
