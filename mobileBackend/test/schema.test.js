@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 18);
+  assert.equal((await migrate(pool)).length, 19);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -86,6 +86,19 @@ test('migrations are repeatable and seed the saved product directory with curren
   assert.equal(minuteMaid.supplierCosts.B, 125);
   assert.equal(catalog.products.some(product => product.name === 'Wilkins-330'), false);
   assert.equal((await one('SELECT count(*) AS count FROM returned_case_types')).count, '0');
+  const thresholds = await pool.query(`SELECT p.name, pc.low_stock_threshold_cases AS threshold
+    FROM products p JOIN product_case_packs pc ON pc.product_id=p.id AND pc.pack_code='B'
+    WHERE p.name IN ('Coke Tall 8oz','Coke Kasalo','Mountain Dew Neon','Sting','RC 8oz','San Mig Beer','Red Horse 1L')
+    ORDER BY p.name`);
+  assert.deepEqual(thresholds.rows, [
+    { name: 'Coke Kasalo', threshold: '30' },
+    { name: 'Coke Tall 8oz', threshold: '30' },
+    { name: 'Mountain Dew Neon', threshold: '5' },
+    { name: 'RC 8oz', threshold: '5' },
+    { name: 'Red Horse 1L', threshold: '30' },
+    { name: 'San Mig Beer', threshold: '5' },
+    { name: 'Sting', threshold: '10' },
+  ]);
 });
 
 test('invoice numbers use a Manila monthly sequence that starts at one and resets each month', async () => {

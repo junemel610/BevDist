@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableStock, canDeleteProduct, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack, stockState } from '../src/components/inventory/inventoryUtils.js';
+import { availableStock, canDeleteProduct, casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack, stockState } from '../src/components/inventory/inventoryUtils.js';
 
 const products = [
   { id: 'a', name: 'Cola 1.5L', supplier: 'Coca-Cola', totalStock: 30, reservedStock: 10 },
@@ -14,6 +14,14 @@ test('inventory stock status uses available cases and the 15-case threshold', ()
   assert.equal(stockState(1), 'low');
   assert.equal(stockState(0), 'out');
   assert.equal(stockState(-1), 'out');
+});
+
+test('product-specific low stock threshold includes stock exactly at threshold and cannot be hidden by healthy override', () => {
+  const product = { casePackIds: ['B'], stockStatusOverride: 'healthy', stockByCasePack: { B: { totalStock: 10, reservedStock: 0, lowStockThreshold: 10 } } };
+  assert.equal(casePackStockState(product, 'B'), 'low');
+  assert.equal(casePackStockState({ ...product, stockByCasePack: { B: { totalStock: 10.5, reservedStock: 0, lowStockThreshold: 10 } } }, 'B'), 'healthy');
+  assert.equal(casePackStockState({ ...product, stockByCasePack: { B: { totalStock: 11, reservedStock: 1, lowStockThreshold: 10 } } }, 'B'), 'low');
+  assert.equal(casePackStockState({ ...product, stockByCasePack: { B: { totalStock: 10, reservedStock: 10, lowStockThreshold: 10 } } }, 'B'), 'out');
 });
 
 test('products with active stock reservations cannot be deleted', () => {
@@ -48,11 +56,11 @@ test('inventory status reflects the standardized case quantity', () => {
   assert.deepEqual(filterInventoryProducts([product], { status: 'low' }), [product]);
 });
 
-test('manual stock status overrides the displayed status without changing stock quantities', () => {
+test('manual stock status cannot hide an out-of-stock or threshold warning', () => {
   const product = { name: 'Cola', supplier: 'Coca-Cola', casePackIds: ['B'], stockStatusOverride: 'healthy', stockByCasePack: { B: { totalStock: 0, reservedStock: 0 } } };
-  assert.equal(productStockState(product), 'healthy');
-  assert.deepEqual(filterInventoryProducts([product], { status: 'healthy' }), [product]);
-  assert.deepEqual(filterInventoryProducts([product], { status: 'out' }), []);
+  assert.equal(productStockState(product), 'out');
+  assert.deepEqual(filterInventoryProducts([product], { status: 'healthy' }), []);
+  assert.deepEqual(filterInventoryProducts([product], { status: 'out' }), [product]);
   assert.equal(availableStock(product, 'B'), 0);
   assert.equal(productStockState({ ...product, stockStatusOverride: null }), 'out');
 });

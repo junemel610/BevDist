@@ -19,7 +19,7 @@ import { stockNotice } from '../components/inventory/stockNotice';
 import { FeedbackToast } from '../components/FeedbackToast';
 import { useApp } from '../context/AppContext';
 import theme from '../styles/theme';
-import { createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack, stockState } from '../components/inventory/inventoryUtils';
+import { casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack } from '../components/inventory/inventoryUtils';
 import { CASE_PACKS, casePackDisplay, casePacksForProduct } from '../components/orders/casePacks';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
 import { confirmAction } from '../utils/confirmAction';
@@ -497,7 +497,7 @@ const InventoryCard = memo(function InventoryCard({ product, onEdit }) {
         {packs.map(pack => {
           const stock = stockForCasePack(product, pack.id);
           const packAvailable = stock.totalStock - stock.reservedStock;
-          const packState = STATUS[product.stockStatusOverride || stockState(packAvailable)];
+          const packState = STATUS[casePackStockState(product, pack.id)];
           return (
             <View key={pack.id} style={styles.caseStockSummary} accessible accessibilityLabel={`${casePackDisplay(pack)}. ${packState.label}. ${formatCaseQuantity(packAvailable)} available, ${formatCaseQuantity(stock.reservedStock)} reserved, ${formatCaseQuantity(stock.totalStock)} total. Selling price ${pack.casePrice == null ? 'not set' : `${formatPeso(pack.casePrice)} per case`}${product.supplierCosts?.[pack.id] == null ? '' : `; supplier cost ${formatPeso(product.supplierCosts[pack.id])} per case`}`}>
               <View style={styles.caseStockSummaryHeading}>

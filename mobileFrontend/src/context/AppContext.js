@@ -4,7 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import * as api from '../api/index';
 import { setUnauthorizedHandler, setAuthToken } from '../api/client';
 import { createLiveData } from '../api/liveData';
-import { availableStock, stockState } from '../components/inventory/inventoryUtils';
+import { availableStock, casePackStockState } from '../components/inventory/inventoryUtils';
 import { PAYMENT_METHOD } from '../types';
 
 const emptyData = () => ({ products: [], suppliers: [], customers: [], casePackTypes: [], orders: [], restockRecords: [], balances: [], paymentTransactions: [], payments: [], customerCredits: {} });
@@ -166,9 +166,9 @@ export function AppProvider({ children }) {
 
   const getLowStockCount = useCallback(() => {
     return products.reduce((count, product) => count + product.casePackIds.filter(packId => (
-      (product.stockStatusOverride || stockState(getAvailableStock(product.id, packId))) !== 'healthy'
+      casePackStockState(product, packId) !== 'healthy'
     )).length, 0);
-  }, [products, getAvailableStock]);
+  }, [products]);
 
   const value = {
     ...data, isLoggedIn, currentUser, sessionMessage, busy, dataError, refreshData,

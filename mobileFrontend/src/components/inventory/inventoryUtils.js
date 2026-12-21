@@ -11,12 +11,18 @@ export const availableStock = (product, packId) => !product ? 0 : packId
 export const canDeleteProduct = product => Object.values(product.stockByCasePack ?? {}).every(stock => !stock.reservedStock && !stock.totalStock)
   && !(product.reservedStock > 0) && !(product.totalStock > 0);
 
-export const stockState = amount => amount <= 0 ? 'out' : amount <= 15 ? 'low' : 'healthy';
+export const stockState = (amount, threshold = 15) => amount <= 0 ? 'out' : amount <= threshold ? 'low' : 'healthy';
+export const casePackStockState = (product, packId) => {
+  const stock = stockForCasePack(product, packId);
+  const threshold = Number(stock.lowStockThreshold ?? 15);
+  const automatic = stockState(stock.totalStock - stock.reservedStock, threshold);
+  if (automatic === 'out' || automatic === 'low') return automatic;
+  return product?.stockStatusOverride || automatic;
+};
 export const productStockState = product => {
-  if (['healthy', 'low', 'out'].includes(product?.stockStatusOverride)) return product.stockStatusOverride;
-  const states = (product.casePackIds || []).map(id => stockState(availableStock(product, id)));
+  const states = (product.casePackIds || []).map(id => casePackStockState(product, id));
   return states.length && states.every(state => state === 'out') ? 'out'
-    : states.some(state => state !== 'healthy') ? 'low' : stockState(availableStock(product));
+    : states.some(state => state !== 'healthy') ? 'low' : product?.stockStatusOverride || stockState(availableStock(product));
 };
 
 export function filterInventoryProducts(products, { search = '', supplier = 'All', status = 'all' } = {}) {
