@@ -49,6 +49,48 @@ async function applyCredit(client, invoiceId, customerId, actorId) {
   }
 }
 
+async function carryForwardBalances(client, customerId, targetInvoiceId, actorId) {
+  const openInvoices = await client.query(`SELECT i.id, b.remaining_balance
+    FROM invoices i JOIN invoice_balances b ON b.invoice_id=i.id
+    WHERE i.customer_id=$1 AND i.id<>$2 AND i.delivered_at IS NOT NULL
+      AND i.cancelled_at IS NULL AND b.remaining_balance>0
+    ORDER BY i.created_at,i.id FOR UPDATE OF i`, [customerId, targetInvoiceId]);
+  for (const invoice of openInvoices.rows) {
+    await client.query(`INSERT INTO invoice_balance_transfers
+      (from_invoice_id,to_invoice_id,amount,transfer_type,created_by)
+      VALUES ($1,$2,$3,'CARRY_FORWARD',$4)`, [invoice.id, targetInvoiceId, invoice.remaining_balance, actorId]);
+  }
+}
+
+async function adjustCarriedBalanceChain(client, sourceInvoiceId, actorId) {
+  let sourceId = sourceInvoiceId;
+  const visited = new Set();
+  while (true) {
+    if (visited.has(sourceId)) throw new HttpError(409, 'Invoice balance chain is invalid');
+    visited.add(sourceId);
+    const sourceBalance = (await client.query(`SELECT total_amount,amount_paid
+      FROM invoice_balances WHERE invoice_id=$1`, [sourceId])).rows[0];
+    if (!sourceBalance) throw new HttpError(404, 'Invoice balance not found');
+    const outgoing = (await client.query(`SELECT carry.to_invoice_id,
+        sum(CASE WHEN transfer.transfer_type IN ('CARRY_FORWARD','ADJUSTMENT') THEN transfer.amount ELSE 0 END) AS carried_amount
+      FROM invoice_balance_transfers carry
+      JOIN invoice_balance_transfers transfer
+        ON transfer.from_invoice_id=carry.from_invoice_id AND transfer.to_invoice_id=carry.to_invoice_id
+      WHERE carry.from_invoice_id=$1 AND carry.transfer_type='CARRY_FORWARD'
+        AND NOT EXISTS (SELECT 1 FROM invoice_balance_transfers restore WHERE restore.reverses_transfer_id=carry.id)
+      GROUP BY carry.to_invoice_id ORDER BY carry.to_invoice_id LIMIT 1`, [sourceId])).rows[0];
+    if (!outgoing) return;
+    const desiredCarry = Number(sourceBalance.total_amount) - Number(sourceBalance.amount_paid);
+    if (desiredCarry < 0) throw new HttpError(409, 'The corrected invoice total is below its recorded payments. Adjust the payment first.');
+    const delta = Math.round((desiredCarry - Number(outgoing.carried_amount)) * 100) / 100;
+    if (!delta) return;
+    await client.query(`INSERT INTO invoice_balance_transfers
+      (from_invoice_id,to_invoice_id,amount,transfer_type,created_by)
+      VALUES ($1,$2,$3,'ADJUSTMENT',$4)`, [sourceId, outgoing.to_invoice_id, delta, actorId]);
+    sourceId = outgoing.to_invoice_id;
+  }
+}
+
 async function createInvoice(pool, input, actorId) {
   const { customerId, items, containerReturns = [], dueDate, requestKey } = input;
   const requestHash = hash([customerId, items, containerReturns, dueDate, true, actorId]);
@@ -66,6 +108,7 @@ async function createInvoice(pool, input, actorId) {
     const id = result.rows[0].id;
     await client.query('INSERT INTO invoice_round_up_options(invoice_id,enabled) VALUES ($1,true)', [id]);
     await addInvoiceLines(client, id, items, containerReturns);
+    await carryForwardBalances(client, customerId, id, actorId);
     await applyCredit(client, id, customerId, actorId);
     return id;
   });
@@ -73,8 +116,9 @@ async function createInvoice(pool, input, actorId) {
 
 async function editInvoice(pool, invoiceId, { items, containerReturns }, actorId = null) {
   return transaction(pool, async client => {
-    const invoice = (await client.query('SELECT customer_id, delivered_at, created_by FROM invoices WHERE id=$1', [invoiceId])).rows[0];
+    const invoice = (await client.query('SELECT customer_id, delivered_at, cancelled_at, created_by FROM invoices WHERE id=$1', [invoiceId])).rows[0];
     if (!invoice) throw new HttpError(404, 'Invoice not found');
+    if (invoice.cancelled_at) throw new HttpError(409, 'Cancelled invoices cannot be edited');
     await lockCustomer(client, invoice.customer_id);
     await client.query('SELECT id FROM invoices WHERE id=$1 FOR UPDATE', [invoiceId]);
     const previous = (await client.query(`SELECT product_id,pack_code,
@@ -103,6 +147,7 @@ async function editInvoice(pool, invoiceId, { items, containerReturns }, actorId
         await client.query(`INSERT INTO inventory_movements(product_id,pack_code,kind,quantity_delta,request_key,reason,created_by)
           VALUES ($1,$2,'ADJUSTMENT',$3,$4,$5,$6)`, [productId, packId, delta, require('node:crypto').randomUUID(), `Dispatched invoice ${invoiceId} correction`, actorId || invoice.created_by]);
       }
+      await adjustCarriedBalanceChain(client, invoiceId, actorId || invoice.created_by);
     }
     return invoiceId;
   });
@@ -118,7 +163,33 @@ async function transitionInvoice(pool, invoiceId, action, reason = '') {
     if (action === 'deliver' && current.delivered_at) return invoiceId;
     if (action === 'cancel' && current.cancelled_at) return invoiceId;
     if (action === 'deliver') await client.query('UPDATE invoices SET delivered_at=now() WHERE id=$1', [invoiceId]);
-    else await client.query('UPDATE invoices SET cancelled_at=now(),cancellation_reason=$2 WHERE id=$1', [invoiceId, reason]);
+    else {
+      const downstream = await client.query(`SELECT carry.to_invoice_id
+        FROM invoice_balance_transfers carry
+        JOIN invoice_balance_transfers entry
+          ON entry.from_invoice_id=carry.from_invoice_id AND entry.to_invoice_id=carry.to_invoice_id
+        WHERE carry.from_invoice_id=$1 AND carry.transfer_type='CARRY_FORWARD'
+          AND NOT EXISTS (SELECT 1 FROM invoice_balance_transfers restore WHERE restore.reverses_transfer_id=carry.id)
+        GROUP BY carry.to_invoice_id
+        HAVING sum(CASE WHEN entry.transfer_type IN ('CARRY_FORWARD','ADJUSTMENT') THEN entry.amount ELSE 0 END)>0
+        LIMIT 1`, [invoiceId]);
+      if (downstream.rowCount) throw new HttpError(409, 'This invoice balance was carried forward. Cancel the latest linked invoice first.');
+      await client.query('UPDATE invoices SET cancelled_at=now(),cancellation_reason=$2 WHERE id=$1', [invoiceId, reason]);
+      const incoming = await client.query(`SELECT carry.id,carry.from_invoice_id,
+          sum(CASE WHEN entry.transfer_type IN ('CARRY_FORWARD','ADJUSTMENT') THEN entry.amount ELSE 0 END) AS amount
+        FROM invoice_balance_transfers carry
+        JOIN invoice_balance_transfers entry
+          ON entry.from_invoice_id=carry.from_invoice_id AND entry.to_invoice_id=carry.to_invoice_id
+        WHERE carry.to_invoice_id=$1 AND carry.transfer_type='CARRY_FORWARD'
+          AND NOT EXISTS (SELECT 1 FROM invoice_balance_transfers restore WHERE restore.reverses_transfer_id=carry.id)
+        GROUP BY carry.id,carry.from_invoice_id ORDER BY carry.id`, [invoiceId]);
+      for (const transfer of incoming.rows) {
+        if (Number(transfer.amount) <= 0) continue;
+        await client.query(`INSERT INTO invoice_balance_transfers
+          (from_invoice_id,to_invoice_id,amount,transfer_type,reverses_transfer_id,created_by)
+          VALUES ($1,$2,$3,'RESTORE',$4,$5)`, [invoiceId, transfer.from_invoice_id, transfer.amount, transfer.id, current.created_by]);
+      }
+    }
     return invoiceId;
   });
 }

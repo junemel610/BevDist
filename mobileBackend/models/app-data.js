@@ -35,6 +35,20 @@ async function loadAppData(pool) {
     const supplierOrders = await rows(`SELECT *, (received_at AT TIME ZONE 'Asia/Manila')::date::text AS date FROM supplier_order_totals WHERE received_at IS NOT NULL ORDER BY received_at DESC,id`);
     const supplierItems = group(await rows('SELECT * FROM supplier_order_items WHERE is_current ORDER BY id'), 'supplier_order_id');
     const supplierReturns = group(await rows('SELECT * FROM supplier_order_returns WHERE is_current ORDER BY id'), 'supplier_order_id');
+    const balanceTransfers = await rows(`SELECT carry.from_invoice_id, carry.to_invoice_id,
+        source.invoice_number AS from_invoice_number, target.invoice_number AS to_invoice_number,
+        sum(entry.amount) AS amount
+      FROM invoice_balance_transfers carry
+      JOIN invoice_balance_transfers entry
+        ON entry.from_invoice_id=carry.from_invoice_id AND entry.to_invoice_id=carry.to_invoice_id
+      JOIN invoices source ON source.id=carry.from_invoice_id
+      JOIN invoices target ON target.id=carry.to_invoice_id
+      WHERE carry.transfer_type='CARRY_FORWARD'
+        AND NOT EXISTS (SELECT 1 FROM invoice_balance_transfers restore WHERE restore.reverses_transfer_id=carry.id)
+      GROUP BY carry.id,source.invoice_number,target.invoice_number
+      ORDER BY carry.created_at,carry.id`);
+    const transfersByFrom = group(balanceTransfers, 'from_invoice_id');
+    const transfersByTo = group(balanceTransfers, 'to_invoice_id');
     const invoiceById = Object.fromEntries(invoices.map(row => [row.id, row]));
 
     const caseItem = row => ({
@@ -77,12 +91,17 @@ async function loadAppData(pool) {
         subtotal: Number(row.subtotal), containerRefundTotal: Number(row.container_refund_total),
         containerDepositTotal: Number(row.container_deposit_total), roundUpAdjustment: Number(row.round_up_adjustment),
         roundUpEnabled: row.round_up_enabled, grandTotal: Number(row.total_amount),
+        salesTotal: Number(row.sales_total_amount), previousBalanceTotal: Number(row.previous_balance_total),
+        balanceCarriedForward: Number(row.balance_carried_forward),
+        previousInvoiceNumbers: (transfersByTo[row.id] || []).map(transfer => transfer.from_invoice_number),
+        balanceCarriedForwardTo: (transfersByFrom[row.id] || []).map(transfer => transfer.to_invoice_number),
         status: row.status.toLowerCase(), deliveryStatus: row.delivery_status.toLowerCase(), date: row.date, deliveredDate: row.delivered_date,
       })),
       balances: invoices.map(row => ({
         id: row.id, orderId: row.id, customerId: row.customer_id, customerName: row.customer_name_snapshot,
         invoiceNumber: row.invoice_number, totalAmount: Number(row.total_amount), amountPaid: Number(row.amount_paid),
         appliedCredit: Number(row.credit_applied), remainingBalance: Number(row.remaining_balance), dueDate: row.due,
+        previousBalanceTotal: Number(row.previous_balance_total), balanceCarriedForward: Number(row.balance_carried_forward),
         deliveryStatus: row.delivery_status.toLowerCase(), status: row.balance_status,
       })),
       // Canonical receipts remain separate from the legacy per-invoice ledger display.

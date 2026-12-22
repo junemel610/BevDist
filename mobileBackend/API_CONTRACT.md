@@ -68,18 +68,20 @@ HTTP errors: 400 invalid input, 401 unauthenticated, 404 unknown record/route, 4
 | Database source | Frontend shape |
 |---|---|
 | `products` / `suppliers` / `inventory_stock` | Product `id`, `name`, `supplierId`, `supplier`, `stockStatusOverride`, `casePackIds`, `casePrices`, `supplierCosts`, `stockByCasePack` |
-| `invoice_summary` | `orders[]`: `invoiceNumber`, `customerId`, customer snapshot, `subtotal`, `containerDepositTotal`, `containerRefundTotal`, `grandTotal`, lowercase status/deliveryStatus, Manila date |
+| `invoice_summary` | `orders[]`: `invoiceNumber`, `customerId`, customer snapshot, `subtotal`, `containerDepositTotal`, `containerRefundTotal`, `grandTotal`, `salesTotal`, `previousBalanceTotal`, `balanceCarriedForward`, lowercase status/deliveryStatus, Manila date |
 | `invoice_items` | `productId`, `packId`, label snapshots, `quantity`, `casePrice`; compatibility `stockQuantity` always equals cases |
 | `invoice_container_returns` | `containerReturns[]`: editable type snapshot, adjustment kind, quantity, per-case amount and total |
-| `invoice_balances` view | `balances[]`: `id` and `orderId` both equal invoice UUID, `totalAmount`, `amountPaid`, `appliedCredit`, `remainingBalance`, `dueDate`, status |
+| `invoice_balances` view | `balances[]`: `id` and `orderId` both equal invoice UUID, `totalAmount`, `amountPaid`, `appliedCredit`, `remainingBalance`, `previousBalanceTotal`, `balanceCarriedForward`, `dueDate`, status |
 | `payments` / `payment_allocations` | Canonical `payments[]`: one receipt with nested allocations |
 | Same receipts/allocations | Compatibility `paymentTransactions[]`: one row per allocation, linked by `receiptId`; excess is attached only to the final allocation |
 | `customer_credit_balances` | `customerCredits['customer:<UUID>']` |
 | Supplier order tables/views | `restockRecords[]` with order number, supplier, product lines, returned cases, cost totals and date |
 
+When a new invoice is created, the outstanding remainder of that customer's dispatched invoices is carried forward into it. Source invoices remain in history, and append-only `invoice_balance_transfers` rows preserve the chain. Cancelling an unpaid invoice restores carried balances to their source invoices. `salesTotal` excludes carried balances so reports do not count earlier sales twice.
+
 A receipt with no allocations appears in canonical `payments` and customer credit, not in the compatibility invoice-payment list. Use canonical receipts for Cash Received. Use allocation amounts for Cash Applied. Credit Used is a separate settlement metric. Historical invoice snapshots remain available when a customer/product is archived.
 
-Database payment codes `CASH`, `GCASH`, `BANK_TRANSFER` map to the frontend labels `Cash`, `GCash`, `Bank Transfer`. Invoice lifecycle is derived: cancelled first; otherwise completed only when delivered and fully settled; otherwise pending. Balance status is separate from invoice lifecycle.
+Database payment codes `CASH`, `GCASH`, `BANK_TRANSFER` map to the frontend labels `Cash`, `GCash`, `Bank Transfer`. Invoice lifecycle is derived: cancelled first; otherwise completed when dispatched and either paid or carried forward; otherwise pending. Balance status is separate from invoice lifecycle.
 
 The obsolete frontend `deposit` payment field is removed. Container deposits and returns are explicit invoice lines: deposits increase the invoice total; returns reduce it. Payments and applied customer credit remain separate from these adjustments.
 

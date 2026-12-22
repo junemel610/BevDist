@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 26);
+  assert.equal((await migrate(pool)).length, 27);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -182,6 +182,60 @@ test('delivery, partial payment, refunds, credit, and frontend DTO reconcile', a
   assert.equal(summary.expected, Number(sql.expected));
   assert.equal(summary.outstanding, Number(sql.outstanding));
   assert.equal(summary.actual, 130);
+});
+
+test('unpaid dispatched balances carry forward as one linked balance without double-counting sales', async () => {
+  const f = await fixture();
+  const first = await invoice(f);
+  await transitionInvoice(pool, first, 'deliver');
+  await pay(f, 40);
+
+  const second = await invoice(f);
+  let snapshot = await loadAppData(pool);
+  let firstBalance = snapshot.balances.find(balance => balance.orderId === first);
+  let secondOrder = snapshot.orders.find(order => order.id === second);
+  let secondBalance = snapshot.balances.find(balance => balance.orderId === second);
+  assert.equal(firstBalance.remainingBalance, 0);
+  assert.equal(firstBalance.status, 'transferred');
+  assert.equal(secondOrder.previousBalanceTotal, 60);
+  assert.equal(secondOrder.grandTotal, 160);
+  assert.equal(secondOrder.salesTotal, 100);
+  assert.deepEqual(secondOrder.previousInvoiceNumbers, [firstBalance.invoiceNumber]);
+  assert.deepEqual(snapshot.orders.find(order => order.id === first).balanceCarriedForwardTo, [secondOrder.invoiceNumber]);
+  assert.equal(secondBalance.remainingBalance, 160);
+
+  await editInvoice(pool, first, { items: [{ productId: f.product, packId: 'B', quantity: 1.2 }] }, actor);
+  snapshot = await loadAppData(pool);
+  assert.equal(snapshot.balances.find(balance => balance.orderId === first).balanceCarriedForward, 80);
+  secondOrder = snapshot.orders.find(order => order.id === second);
+  secondBalance = snapshot.balances.find(balance => balance.orderId === second);
+  assert.equal(secondOrder.previousBalanceTotal, 80);
+  assert.equal(secondBalance.remainingBalance, 180);
+
+  await transitionInvoice(pool, second, 'deliver');
+  await pay(f, 25);
+  const third = await invoice(f);
+  snapshot = await loadAppData(pool);
+  const thirdOrder = snapshot.orders.find(order => order.id === third);
+  assert.equal(thirdOrder.previousBalanceTotal, 155);
+  assert.equal(thirdOrder.grandTotal, 255);
+  assert.equal(snapshot.balances.filter(balance => balance.customerId === f.customer && balance.remainingBalance > 0).length, 1);
+
+  await editInvoice(pool, second, { items: [{ productId: f.product, packId: 'B', quantity: 1.1 }] }, actor);
+  snapshot = await loadAppData(pool);
+  assert.equal(snapshot.orders.find(order => order.id === third).previousBalanceTotal, 165);
+  assert.equal(snapshot.balances.find(balance => balance.orderId === third).remainingBalance, 265);
+
+  await transitionInvoice(pool, third, 'cancel', 'Customer cancelled draft');
+  snapshot = await loadAppData(pool);
+  secondBalance = snapshot.balances.find(balance => balance.orderId === second);
+  assert.equal(secondBalance.remainingBalance, 165);
+  assert.equal(snapshot.balances.find(balance => balance.orderId === third).remainingBalance, 0);
+  assert.equal((await one('SELECT count(*) AS count FROM invoice_balance_transfers WHERE transfer_type=\'RESTORE\'')).count, '1');
+
+  const { salesSummary } = await import(pathToFileURL(path.resolve(__dirname, '../../mobileFrontend/src/components/dashboard/salesSummary.js')));
+  const sales = salesSummary(snapshot.orders, snapshot.balances, snapshot.paymentTransactions);
+  assert.equal(sales.expected, 330);
 });
 
 test('invoice deposits add to totals while returned containers deduct from them', async () => {
