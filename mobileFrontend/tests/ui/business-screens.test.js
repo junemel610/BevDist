@@ -119,6 +119,17 @@ test('invoice screen opens a balance-selected invoice directly', async () => {
   expect(screen.getAllByText('INV-001').length).toBeGreaterThan(0);
 });
 
+test('new invoice shows a selected customer’s previous open invoices separately below its total', async () => {
+  await invoiceScreen({ openCreateInvoiceToken: 1 });
+  await userEvent.press(screen.getByRole('button', { name: 'Browse saved addresses, paginated list' }));
+  await userEvent.press(screen.getAllByText('Ana Store').at(-1));
+  expect(screen.getByText('Previous unpaid or partially paid invoices')).toBeOnTheScreen();
+  expect(screen.getByText('Previous outstanding total · ₱150')).toBeOnTheScreen();
+  expect(screen.getAllByText('INV-001').length).toBeGreaterThan(0);
+  expect(screen.getByText('These invoices remain separate and are not included in this invoice total. Record payment after dispatch.')).toBeOnTheScreen();
+  expect(screen.getByText('Grand total')).toBeOnTheScreen();
+});
+
 test('completed invoice shows delivery and hides payment and edit actions', async () => {
   app.orders[0] = { ...app.orders[0], status: 'completed', deliveryStatus: 'delivered' };
   app.balances[0] = { ...app.balances[0], amountPaid: 200, remainingBalance: 0, status: 'paid' };

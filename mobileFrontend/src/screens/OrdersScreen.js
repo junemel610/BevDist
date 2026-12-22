@@ -749,18 +749,6 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
               <TextInput value={newCustomer.contact} onChangeText={value => onChangeNewCustomer('contact', value)} placeholder="Phone" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="New customer contact number, optional" keyboardType="phone-pad" style={styles.customerInput} />
             </View>
           ) : null}
-          {openAccount ? (
-            <View style={styles.openInvoiceNotice}>
-              <Text style={styles.openInvoiceTitle}>Existing open invoices · {formatPeso(openAccount.outstanding)}</Text>
-              {openAccount.balances.map(balance => (
-                <View key={balance.id} style={styles.openInvoiceRow}>
-                  <Text style={styles.openInvoiceNumber}>{balance.invoiceNumber}</Text>
-                  <Text style={styles.openInvoiceAmount}>{formatPeso(balance.remainingBalance)} due</Text>
-                </View>
-              ))}
-              <Text style={styles.openInvoiceHelp}>This sale creates a separate invoice. Payments apply to the oldest invoice first.</Text>
-            </View>
-          ) : null}
         </View> : (
           <View style={styles.createSection}>
             <Text style={styles.createSectionTitle}>Address</Text>
@@ -845,6 +833,25 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
         </View>
         <SummaryLine label="Payments and credit applied" value={`−${formatPeso(paidSoFar)}`} />
         <SummaryLine label="Remaining balance" value={formatPeso(balanceDue)} />
+        {!editingOrder && openAccount?.balances.length > 0 && (
+          <View style={styles.openInvoiceNotice}>
+            <Text style={styles.openInvoiceTitle}>Previous unpaid or partially paid invoices</Text>
+            <Text style={styles.openInvoiceHelp}>Previous outstanding total · {formatPeso(openAccount.outstanding)}</Text>
+            {openAccount.balances.map(balance => (
+              <View key={balance.id} style={styles.openInvoiceRow}>
+                <View style={styles.openInvoiceCopy}>
+                  <Text style={styles.openInvoiceNumber}>{balance.invoiceNumber}</Text>
+                  <Text style={styles.openInvoiceHelp}>{Number(balance.amountPaid) > 0 ? `Partially paid · ${formatPeso(balance.amountPaid)} paid` : 'Unpaid'}</Text>
+                </View>
+                <View style={styles.openInvoiceBalance}>
+                  <Text style={styles.openInvoiceHelp}>Remaining</Text>
+                  <Text style={styles.openInvoiceAmount}>{formatPeso(balance.remainingBalance)}</Text>
+                </View>
+              </View>
+            ))}
+            <Text style={styles.openInvoiceHelp}>These invoices remain separate and are not included in this invoice total. Record payment after dispatch.</Text>
+          </View>
+        )}
       </ScrollView>
       <View style={styles.createOrderFooter}>
         <View style={styles.createTotal}>
@@ -1127,9 +1134,11 @@ const styles = StyleSheet.create({
   customerOptionText: { gap: 2 },
   openInvoiceNotice: { gap: theme.spacing.xs, padding: theme.spacing.md, borderRadius: 10, backgroundColor: theme.colors.primarySoft },
   openInvoiceTitle: { color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold, marginBottom: 2 },
-  openInvoiceRow: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.sm },
+  openInvoiceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, paddingTop: theme.spacing.xs, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  openInvoiceCopy: { flex: 1, gap: 2 },
+  openInvoiceBalance: { alignItems: 'flex-end' },
   openInvoiceNumber: { color: theme.colors.text, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.semibold },
-  openInvoiceAmount: { color: theme.colors.text, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.medium },
+  openInvoiceAmount: { color: theme.colors.danger, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   openInvoiceHelp: { color: theme.colors.primary, fontSize: theme.fontSize.xs, marginTop: theme.spacing.xs },
   caseProductOption: { gap: theme.spacing.sm, paddingVertical: theme.spacing.md, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   packLabelBlock: { flex: 1, minWidth: 130, gap: 2 },
