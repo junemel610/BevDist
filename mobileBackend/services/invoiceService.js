@@ -50,8 +50,8 @@ async function applyCredit(client, invoiceId, customerId, actorId) {
 }
 
 async function createInvoice(pool, input, actorId) {
-  const { customerId, items, containerReturns = [], dueDate, requestKey, roundUp = false } = input;
-  const requestHash = hash([customerId, items, containerReturns, dueDate, Boolean(roundUp), actorId]);
+  const { customerId, items, containerReturns = [], dueDate, requestKey } = input;
+  const requestHash = hash([customerId, items, containerReturns, dueDate, true, actorId]);
   return transaction(pool, async client => {
     await lockCustomer(client, customerId);
     const old = (await client.query('SELECT id,request_hash FROM invoices WHERE request_key=$1', [requestKey])).rows[0];
@@ -64,7 +64,7 @@ async function createInvoice(pool, input, actorId) {
       SELECT id,name,contact,address,$2,$3,$4,$5 FROM customers WHERE id=$1 RETURNING id`,
     [customerId, dueDate, actorId, requestKey, requestHash]);
     const id = result.rows[0].id;
-    await client.query('INSERT INTO invoice_round_up_options(invoice_id,enabled) VALUES ($1,$2)', [id, Boolean(roundUp)]);
+    await client.query('INSERT INTO invoice_round_up_options(invoice_id,enabled) VALUES ($1,true)', [id]);
     await addInvoiceLines(client, id, items, containerReturns);
     await applyCredit(client, id, customerId, actorId);
     return id;

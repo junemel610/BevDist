@@ -96,7 +96,6 @@ export function OrdersScreen({ navigation, route }) {
   const [newCustomer, setNewCustomer] = useState({ name: '', contact: '', address: '' });
   const [isNewCustomer, setIsNewCustomer] = useState(false);
   const [containerReturns, setContainerReturns] = useState([]);
-  const [roundUp, setRoundUp] = useState(false);
   const [cart, setCart] = useState({});
   const [paymentInvoice, setPaymentInvoice] = useState(null);
   const [caseToast, setCaseToast] = useState('');
@@ -117,7 +116,6 @@ export function OrdersScreen({ navigation, route }) {
     setEditingOrder(null);
     setCart({});
     setContainerReturns([]);
-    setRoundUp(false);
     setNewCustomer({ name: '', contact: '', address: '' });
     setIsNewCustomer(false);
     setSelectedCustomer(null);
@@ -347,8 +345,6 @@ export function OrdersScreen({ navigation, route }) {
         cart={cart}
         editingOrder={editingOrder}
         containerReturns={containerReturns}
-        roundUp={roundUp}
-        onChangeRoundUp={setRoundUp}
         onChangeReturns={setContainerReturns}
         customer={selectedCustomer}
         isNewCustomer={isNewCustomer}
@@ -399,7 +395,7 @@ export function OrdersScreen({ navigation, route }) {
           const prepared = prepareContainerReturns(containerReturns, subtotal, settlement);
           if (prepared.error) { Alert.alert('Check deposits and returns', prepared.error); return; }
           const baseTotal = prepared.total;
-          const roundingAdjustment = roundUp && !editingOrder ? Math.ceil(baseTotal) - baseTotal : 0;
+          const roundingAdjustment = Math.ceil(baseTotal) - baseTotal;
           const total = baseTotal + roundingAdjustment;
           confirmAction({
             title: editingOrder ? 'Save invoice changes?' : 'Create this invoice?',
@@ -426,7 +422,7 @@ export function OrdersScreen({ navigation, route }) {
               }
               setSelectedCustomer(customer);
               setIsNewCustomer(false);
-              const order = await createOrder(customer, items, prepared.entries, roundUp);
+              const order = await createOrder(customer, items, prepared.entries);
               if (!order) {
                 Alert.alert('Not enough stock', 'Available stock changed. Review the case quantities and try again.');
                 return;
@@ -434,7 +430,6 @@ export function OrdersScreen({ navigation, route }) {
               const invoiceNumber = order.invoiceNumber || `INV-2026-${String(orders.length + 1).padStart(3, '0')}`;
               setCart({});
               setContainerReturns([]);
-              setRoundUp(false);
               setNewCustomer({ name: '', contact: '', address: '' });
               setIsNewCustomer(false);
               setCreatingInvoice(false);
@@ -548,7 +543,7 @@ function InvoiceDocumentHeading({ invoiceNumber, date, onClose, closeLabel }) {
   </>;
 }
 
-function CreateInvoiceModal({ containerReturns, onChangeReturns, roundUp, onChangeRoundUp, visible, products, customers, balances, orders, cart, customer, isNewCustomer, newCustomer, editingOrder, getAvailableStock, onSelectCustomer, onSelectCustomerMode, onChangeNewCustomer, onChangeQuantity, onStepQuantity, onClose, onSave, onSetupProduct }) {
+function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, products, customers, balances, orders, cart, customer, isNewCustomer, newCustomer, editingOrder, getAvailableStock, onSelectCustomer, onSelectCustomerMode, onChangeNewCustomer, onChangeQuantity, onStepQuantity, onClose, onSave, onSetupProduct }) {
   const [showProductPicker, setShowProductPicker] = useState(false);
   const [showCustomerPicker, setShowCustomerPicker] = useState(false);
   const [customerPage, setCustomerPage] = useState(1);
@@ -575,7 +570,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, roundUp, onChan
   }, 0);
   const prepared = prepareContainerReturns(containerReturns, subtotal, balances.find(balance => balance.orderId === editingOrder?.id)?.amountPaid || 0);
   const baseTotal = prepared.total ?? subtotal;
-  const roundingAdjustment = roundUp && !editingOrder ? Math.ceil(baseTotal) - baseTotal : 0;
+  const roundingAdjustment = Math.ceil(baseTotal) - baseTotal;
   const total = baseTotal + roundingAdjustment;
   const itemCount = Object.values(cart).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0);
   const selectedProducts = products.filter(product => casePacksForProduct(product).some(pack => Number(cart[`${product.id}:${pack.id}`]) > 0));
@@ -831,10 +826,6 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, roundUp, onChan
         <SummaryLine label="Product subtotal" value={formatPeso(subtotal)} />
         <SummaryLine label="Deposits added" value={`+${formatPeso(prepared.deposit || 0)}`} />
         <SummaryLine label="Returns deducted" value={`−${formatPeso(prepared.refund || 0)}`} />
-        {!editingOrder && <Pressable style={styles.roundUpOption} onPress={() => onChangeRoundUp(!roundUp)} accessibilityRole="checkbox" accessibilityState={{ checked: roundUp }}>
-          <MaterialIcons name={roundUp ? 'check-box' : 'check-box-outline-blank'} size={22} color={theme.colors.primary} accessible={false} />
-          <Text style={styles.roundUpLabel}>Round up to next peso</Text>
-        </Pressable>}
         {roundingAdjustment > 0 && <SummaryLine label="Rounding adjustment" value={`+${formatPeso(roundingAdjustment)}`} />}
         <View style={styles.invoiceGrandTotalRow}>
           <Text style={styles.invoiceGrandTotalLabel}>Grand total</Text>
@@ -1092,8 +1083,6 @@ const styles = StyleSheet.create({
   invoiceLinePrice: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   invoiceGrandTotalRow: { flexDirection: 'row', alignSelf: 'flex-end', width: '65%', justifyContent: 'space-between', alignItems: 'center', borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: theme.spacing.md, marginTop: theme.spacing.md },
   invoiceGrandTotalLabel: { color: theme.colors.text, fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.bold },
-  roundUpOption: { minHeight: 42, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 9, backgroundColor: theme.colors.surface },
-  roundUpLabel: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.medium },
   invoiceGrandTotalValue: { color: theme.colors.primary, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },
   selectedProductCard: { gap: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, padding: theme.spacing.md },
   customerMode: { flexDirection: 'row', gap: theme.spacing.sm, marginBottom: theme.spacing.xs },

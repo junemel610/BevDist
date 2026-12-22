@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 22);
+  assert.equal((await migrate(pool)).length, 23);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -200,7 +200,7 @@ test('invoice deposits add to totals while returned containers deduct from them'
 test('invoice round up is persisted and included in invoice balances', async () => {
   const f = await fixture();
   await pool.query("UPDATE product_case_packs SET case_price=123.50 WHERE product_id=$1 AND pack_code='B'", [f.product]);
-  const id = await invoice(f, 1, { roundUp: true });
+  const id = await invoice(f, 1, { roundUp: false });
   const balance = await one('SELECT total_amount,remaining_balance,round_up_adjustment,round_up_enabled FROM invoice_summary WHERE id=$1', [id]);
   assert.equal(Number(balance.total_amount), 124);
   assert.equal(Number(balance.remaining_balance), 124);

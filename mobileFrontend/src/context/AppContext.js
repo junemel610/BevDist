@@ -106,8 +106,8 @@ export function AppProvider({ children }) {
     const { result } = await mutate(() => live.current.saveCustomer(profile));
     return result;
   }, [mutate]);
-  const createOrder = useCallback(async (customer, items, containerReturns = [], roundUp = false) => {
-    const { result, snapshot } = await mutate(() => live.current.createOrder(customer, items, containerReturns, roundUp));
+  const createOrder = useCallback(async (customer, items, containerReturns = []) => {
+    const { result, snapshot } = await mutate(() => live.current.createOrder(customer, items, containerReturns));
     const order = snapshot.orders.find(o => o.id === result.data.id);
     return { ...order, appliedCredit: snapshot.balances.find(b => b.orderId === order.id)?.appliedCredit || 0, products: snapshot.products };
   }, [mutate]);
