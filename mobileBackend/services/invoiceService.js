@@ -60,10 +60,11 @@ async function createInvoice(pool, input, actorId) {
       return old.id;
     }
     const result = await client.query(`INSERT INTO invoices
-      (customer_id, customer_name_snapshot, customer_contact_snapshot, customer_address_snapshot, due_date, created_by, request_key, request_hash, round_up_enabled)
-      SELECT id,name,contact,address,$2,$3,$4,$5,$6 FROM customers WHERE id=$1 RETURNING id`,
-    [customerId, dueDate, actorId, requestKey, requestHash, Boolean(roundUp)]);
+      (customer_id, customer_name_snapshot, customer_contact_snapshot, customer_address_snapshot, due_date, created_by, request_key, request_hash)
+      SELECT id,name,contact,address,$2,$3,$4,$5 FROM customers WHERE id=$1 RETURNING id`,
+    [customerId, dueDate, actorId, requestKey, requestHash]);
     const id = result.rows[0].id;
+    await client.query('INSERT INTO invoice_round_up_options(invoice_id,enabled) VALUES ($1,$2)', [id, Boolean(roundUp)]);
     await addInvoiceLines(client, id, items, containerReturns);
     await applyCredit(client, id, customerId, actorId);
     return id;
