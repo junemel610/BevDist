@@ -23,9 +23,13 @@ const confirm = async () => act(async () => { await confirmAction.mock.calls.at(
 
 function invoiceScreen(params = {}) { return render(<OrdersScreen navigation={navigation} route={{ params }} />); }
 async function selectInvoiceProduct(name = 'Cola') {
-  await userEvent.press(screen.getByRole('button', { name: 'Select products' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Select invoice products' }));
   await userEvent.press(screen.getByRole('button', { name: `Add ${name} to invoice` }));
   await userEvent.press(screen.getByRole('button', { name: 'Done selecting products' }));
+}
+async function selectExistingInvoiceCustomer() {
+  await userEvent.press(screen.getByRole('button', { name: 'Browse saved addresses, paginated list' }));
+  await userEvent.press(screen.getAllByText('Ana Store').at(-1));
 }
 
 test('invoice product picker filters distributor catalogs and adds saved products to the draft', async () => {
@@ -38,8 +42,8 @@ test('invoice product picker filters distributor catalogs and adds saved product
   expect(screen.getByText(/^INV-\d{6}-\d{8}$/)).toBeOnTheScreen();
   expect(screen.getByText('QTY')).toBeOnTheScreen();
   expect(screen.getByText('PRICE')).toBeOnTheScreen();
-  expect(screen.getByText('Grand total')).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('button', { name: 'Select products' }));
+  expect(screen.getAllByText('Grand total').length).toBeGreaterThan(0);
+  await userEvent.press(screen.getByRole('button', { name: 'Select invoice products' }));
   expect(screen.getByText('Coke Tall 8oz')).toBeOnTheScreen();
   expect(screen.getAllByText(/Not in inventory yet/).length).toBeGreaterThan(0);
   expect(screen.getByTestId('distributor-filters')).toHaveStyle({ flexGrow: 0, flexShrink: 0, maxHeight: 50 });
@@ -55,7 +59,7 @@ test('invoice product picker filters distributor catalogs and adds saved product
 
 test('catalog product opens inventory setup prefilled with its name and distributor', async () => {
   await invoiceScreen({ openCreateInvoiceToken: 1 });
-  await userEvent.press(screen.getByRole('button', { name: 'Select products' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Select invoice products' }));
   await userEvent.press(screen.getByRole('button', { name: 'Add Coke Tall 8oz to inventory' }));
   expect(navigation.navigate).toHaveBeenCalledWith('Inventory', expect.objectContaining({
     screen: 'InventoryMain',
@@ -72,7 +76,7 @@ test('inventory opens a catalog product setup with supplier prefilled', async ()
 test('unpriced saved catalog products must be priced before they can enter an invoice', async () => {
   app.products[0].casePrices.B = null;
   await invoiceScreen({ openCreateInvoiceToken: 1 });
-  await userEvent.press(screen.getByRole('button', { name: 'Select products' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Select invoice products' }));
   expect(screen.getByText('Selling price not set · 8 available')).toBeOnTheScreen();
   const setPrice = screen.getByRole('button', { name: 'Set price and stock for Cola in inventory' });
   expect(setPrice).toBeOnTheScreen();
@@ -84,6 +88,7 @@ test('unpriced saved catalog products must be priced before they can enter an in
 
 test('invoice quantity is typable, rejects quarter cases and overstock, and creates only after confirmation', async () => {
   await invoiceScreen({ openCreateInvoiceToken: 1 });
+  await selectExistingInvoiceCustomer();
   await selectInvoiceProduct();
   const input = screen.getByLabelText('Cola, Case, quantity in cases');
   await fireEvent.changeText(input, '0.25');
@@ -94,8 +99,23 @@ test('invoice quantity is typable, rejects quarter cases and overstock, and crea
   await fireEvent.changeText(input, '1.5');
   await userEvent.press(screen.getAllByRole('button', { name: 'Create invoice', exact: true }).at(-1));
   expect(app.createOrder).not.toHaveBeenCalled();
-  await confirm();
+  expect(screen.getAllByText('Grand total').length).toBeGreaterThan(0);
+  await userEvent.press(screen.getAllByRole('button', { name: 'Create invoice', exact: true }).at(-1));
   expect(app.createOrder).toHaveBeenCalledWith(app.customers[0], [expect.objectContaining({ quantity: 1.5, packId: 'B' })], []);
+});
+
+test('invoice confirmation separates grand total and round-up from the product price', async () => {
+  app.products[0].casePrices.B = 200.2;
+  await invoiceScreen({ openCreateInvoiceToken: 1 });
+  await selectExistingInvoiceCustomer();
+  await selectInvoiceProduct();
+  await fireEvent.changeText(screen.getByLabelText('Cola, Case, quantity in cases'), '1');
+  await userEvent.press(screen.getAllByRole('button', { name: 'Create invoice', exact: true }).at(-1));
+  expect(screen.getAllByText('Grand total').length).toBeGreaterThan(0);
+  expect(screen.getByText('₱201.00')).toBeOnTheScreen();
+  expect(screen.getByText('Round-up adjustment · +₱0.80')).toBeOnTheScreen();
+  expect(screen.queryByText(/0 deposits added/)).toBeNull();
+  expect(screen.queryByText(/0 returns deducted/)).toBeNull();
 });
 
 test('invoice details show delivery status and open a zero-valued oldest-first payment form', async () => {

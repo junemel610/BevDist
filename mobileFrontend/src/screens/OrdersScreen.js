@@ -98,6 +98,7 @@ export function OrdersScreen({ navigation, route }) {
   const [containerReturns, setContainerReturns] = useState([]);
   const [cart, setCart] = useState({});
   const [paymentInvoice, setPaymentInvoice] = useState(null);
+  const [invoiceConfirmation, setInvoiceConfirmation] = useState(null);
   const [caseToast, setCaseToast] = useState('');
   const [stockFeedback, setStockFeedback] = useState(false);
   const { width, fontScale } = useWindowDimensions();
@@ -409,9 +410,15 @@ export function OrdersScreen({ navigation, route }) {
           const baseTotal = prepared.total;
           const roundingAdjustment = Math.ceil(baseTotal) - baseTotal;
           const total = baseTotal + roundingAdjustment;
-          confirmAction({
+          setInvoiceConfirmation({
             title: editingOrder ? 'Save invoice changes?' : 'Create this invoice?',
-            message: `${customerName} · ${items.length} product lines · ${formatPeso(total)} total${roundingAdjustment > 0 ? ` (includes ${formatPeso(roundingAdjustment)} round-up)` : ''} (${formatPeso(prepared.deposit)} deposits added, ${formatPeso(prepared.refund)} returns deducted)${isNewCustomer ? '. A new customer profile will also be saved.' : ''}`,
+            customerName,
+            productLineCount: items.length,
+            total,
+            roundingAdjustment,
+            deposit: prepared.deposit,
+            refund: prepared.refund,
+            savesCustomer: isNewCustomer,
             confirmLabel: editingOrder ? 'Save changes' : 'Create invoice',
             onConfirm: async () => {
               if (editingOrder) {
@@ -453,9 +460,54 @@ export function OrdersScreen({ navigation, route }) {
           });
         }}
       />
+      {invoiceConfirmation && <InvoiceSaveConfirmation
+        confirmation={invoiceConfirmation}
+        onClose={() => setInvoiceConfirmation(null)}
+        onConfirm={async () => {
+          const confirmation = invoiceConfirmation;
+          setInvoiceConfirmation(null);
+          try { await confirmation.onConfirm(); }
+          catch (error) {
+            const message = error.response?.data?.error || error.message || 'Could not save. Please try again.';
+            if (Platform.OS === 'web') globalThis.alert?.(message);
+            else Alert.alert('Could not save', message);
+          }
+        }}
+      />}
       {paymentInvoice && <CustomerPaymentModal customerId={paymentInvoice.customerId || paymentInvoice.customer.id} invoiceNumber={paymentInvoice.invoiceNumber} onClose={() => setPaymentInvoice(null)} onSaved={message => { setStockFeedback(false); setCaseToast(message); }} />}
       <FeedbackToast message={caseToast} onDismiss={() => setCaseToast('')} onViewStock={stockFeedback ? () => { setCaseToast(''); navigation.getParent()?.navigate('Inventory'); } : undefined} />
     </SafeAreaView>
+  );
+}
+
+function InvoiceSaveConfirmation({ confirmation, onClose, onConfirm }) {
+  const money = amount => `₱${Number(amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.confirmationBackdrop}>
+        <View style={styles.confirmationCard} accessibilityViewIsModal>
+          <Text accessibilityRole="header" style={styles.confirmationTitle}>{confirmation.title}</Text>
+          <Text style={styles.confirmationCustomer}>{confirmation.customerName}</Text>
+          <Text style={styles.confirmationLines}>{confirmation.productLineCount} {confirmation.productLineCount === 1 ? 'product line' : 'product lines'}</Text>
+          <View style={styles.confirmationTotal}>
+            <Text style={styles.confirmationTotalLabel}>Grand total</Text>
+            <Text style={styles.confirmationTotalValue}>{money(confirmation.total)}</Text>
+          </View>
+          {confirmation.roundingAdjustment > 0 && <Text style={styles.confirmationDetail}>Round-up adjustment · +{money(confirmation.roundingAdjustment)}</Text>}
+          {confirmation.deposit > 0 && <Text style={styles.confirmationDetail}>Deposits added · +{money(confirmation.deposit)}</Text>}
+          {confirmation.refund > 0 && <Text style={styles.confirmationDetail}>Returns deducted · −{money(confirmation.refund)}</Text>}
+          {confirmation.savesCustomer && <Text style={styles.confirmationNote}>A new customer profile will also be saved.</Text>}
+          <View style={styles.confirmationActions}>
+            <Pressable onPress={onClose} accessibilityRole="button" style={({ pressed }) => [styles.confirmationBack, pressed && styles.confirmationPressed]}>
+              <Text style={styles.confirmationBackLabel}>Go back</Text>
+            </Pressable>
+            <Pressable onPress={onConfirm} accessibilityRole="button" style={({ pressed }) => [styles.confirmationSubmit, pressed && styles.confirmationPressed]}>
+              <Text style={styles.confirmationSubmitLabel}>{confirmation.confirmLabel}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1053,6 +1105,22 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, color: theme.colors.text },
   emptyText: { marginTop: theme.spacing.xs, fontSize: theme.fontSize.sm, color: theme.colors.textLight, textAlign: 'center', lineHeight: 21 },
   modalScrim: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing.md, backgroundColor: theme.colors.overlay },
+  confirmationBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.overlay },
+  confirmationCard: { width: '100%', maxWidth: 440, padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 16, backgroundColor: theme.colors.surface, elevation: 8 },
+  confirmationTitle: { color: theme.colors.text, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },
+  confirmationCustomer: { color: theme.colors.text, fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.semibold, marginTop: theme.spacing.md },
+  confirmationLines: { color: theme.colors.textLight, fontSize: theme.fontSize.sm, marginTop: 2 },
+  confirmationTotal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: theme.spacing.md, padding: theme.spacing.md, borderRadius: 10, backgroundColor: theme.colors.primarySoft },
+  confirmationTotalLabel: { color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
+  confirmationTotalValue: { color: theme.colors.primary, fontSize: theme.fontSize.xl, fontWeight: theme.fontWeight.bold },
+  confirmationDetail: { color: theme.colors.textLight, fontSize: theme.fontSize.sm, marginTop: theme.spacing.xs },
+  confirmationNote: { color: theme.colors.primary, fontSize: theme.fontSize.sm, marginTop: theme.spacing.sm },
+  confirmationActions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: theme.spacing.sm, marginTop: theme.spacing.lg },
+  confirmationBack: { minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 9 },
+  confirmationBackLabel: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
+  confirmationSubmit: { minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.spacing.md, borderRadius: 9, backgroundColor: theme.colors.primary },
+  confirmationSubmitLabel: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
+  confirmationPressed: { opacity: 0.78 },
   fullScreenScrim: { flex: 1, backgroundColor: theme.colors.surface },
   modalPanel: { width: '100%', maxWidth: 560, maxHeight: '92%', backgroundColor: theme.colors.surface, borderRadius: 16, overflow: 'hidden' },
   fullScreenPanel: { flex: 1, width: '100%', backgroundColor: theme.colors.surface, overflow: 'hidden' },
