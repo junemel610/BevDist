@@ -4,9 +4,10 @@ import { DISTRIBUTOR_CATALOG, distributorIdForProduct, findCatalogProduct, other
 
 test('distributor selector includes the supplied manufacturers and full product list', () => {
   assert.deepEqual(DISTRIBUTOR_CATALOG.map(item => item.name), ['Coca-Cola', 'Pepsi', 'Asia Brewery', 'ARC Product', 'San Miguel', 'Magnolia Product']);
-  assert.equal(DISTRIBUTOR_CATALOG.flatMap(item => item.groups.flatMap(group => group.products)).length, 51);
-  assert.equal(DISTRIBUTOR_CATALOG.find(item => item.id === 'asia-brewery').groups.flatMap(group => group.products).includes('Cobra'), false);
-  assert.equal(DISTRIBUTOR_CATALOG.find(item => item.id === 'asia-brewery').groups.flatMap(group => group.products).includes('Cobra Yellow'), true);
+  assert.equal(DISTRIBUTOR_CATALOG.flatMap(item => item.groups.flatMap(group => group.products)).length, 53);
+  const asiaDrinks = DISTRIBUTOR_CATALOG.find(item => item.id === 'asia-brewery').groups.find(group => group.name === 'Drinks').products;
+  assert.equal(asiaDrinks.includes('Cobra'), false);
+  assert.deepEqual(asiaDrinks.slice(0, 3), ['Cobra Yellow', 'Cobra Green', 'Cobra Red']);
 });
 
 test('saved supplier spelling variants map to the right distributor and catalog product', () => {
