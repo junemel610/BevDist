@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 23);
+  assert.equal((await migrate(pool)).length, 24);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -206,6 +206,23 @@ test('invoice round up is persisted and included in invoice balances', async () 
   assert.equal(Number(balance.remaining_balance), 124);
   assert.equal(Number(balance.round_up_adjustment), 0.5);
   assert.equal(balance.round_up_enabled, true);
+});
+
+test('rounding migration does not reopen invoices already paid at their original total', async () => {
+  const f = await fixture();
+  await pool.query("UPDATE product_case_packs SET case_price=200.20 WHERE product_id=$1 AND pack_code='B'", [f.product]);
+  const id = await invoice(f);
+  await pool.query('UPDATE invoice_round_up_options SET enabled=false WHERE invoice_id=$1', [id]);
+  await pay(f, 200.20);
+  await pool.query('UPDATE invoice_round_up_options SET enabled=true WHERE invoice_id=$1', [id]);
+  await pool.query(`UPDATE invoice_round_up_options option SET enabled=false
+    FROM invoice_balances balance JOIN invoice_totals total ON total.invoice_id=balance.invoice_id
+    WHERE option.invoice_id=balance.invoice_id AND option.enabled
+      AND balance.amount_paid >= total.subtotal + total.container_deposit_total - total.container_refund_total`);
+  const balance = await one('SELECT total_amount,remaining_balance,round_up_enabled FROM invoice_summary WHERE id=$1', [id]);
+  assert.equal(Number(balance.total_amount), 200.2);
+  assert.equal(Number(balance.remaining_balance), 0);
+  assert.equal(balance.round_up_enabled, false);
 });
 
 test('receipts allocate oldest first and keep Cash and GCash distinct', async () => {
