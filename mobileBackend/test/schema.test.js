@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 21);
+  assert.equal((await migrate(pool)).length, 22);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -92,11 +92,11 @@ test('migrations are repeatable and seed the saved product directory with curren
     WHERE p.name IN ('Coke Tall 8oz','Coke Kasalo','Mountain Dew Neon','Sting','RC 8oz','San Mig Beer','Red Horse 1L','Cobra Yellow','Cobra Green','Cobra Red','Super Strong')
     ORDER BY p.name`);
   assert.deepEqual(thresholds.rows, [
-    { name: 'Coke Kasalo', supplier: 'Coca-Cola', threshold: '30' },
-    { name: 'Coke Tall 8oz', supplier: 'Coca-Cola', threshold: '30' },
     { name: 'Cobra Green', supplier: 'Asia Brewery', threshold: '5' },
     { name: 'Cobra Red', supplier: 'Asia Brewery', threshold: '2' },
     { name: 'Cobra Yellow', supplier: 'Asia Brewery', threshold: '10' },
+    { name: 'Coke Kasalo', supplier: 'Coca-Cola', threshold: '30' },
+    { name: 'Coke Tall 8oz', supplier: 'Coca-Cola', threshold: '30' },
     { name: 'Mountain Dew Neon', supplier: 'Pepsi', threshold: '5' },
     { name: 'RC 8oz', supplier: 'ARC Product', threshold: '5' },
     { name: 'Red Horse 1L', supplier: 'San Miguel', threshold: '30' },
@@ -195,6 +195,17 @@ test('invoice deposits add to totals while returned containers deduct from them'
   assert.equal(dto.containerRefundTotal, 10);
   assert.equal(dto.grandTotal, 120);
   assert.deepEqual(dto.containerReturns.map(row => row.kind).sort(), ['deposit', 'return']);
+});
+
+test('invoice round up is persisted and included in invoice balances', async () => {
+  const f = await fixture();
+  await pool.query("UPDATE product_case_packs SET case_price=123.50 WHERE product_id=$1 AND pack_code='B'", [f.product]);
+  const id = await invoice(f, 1, { roundUp: true });
+  const balance = await one('SELECT total_amount,remaining_balance,round_up_adjustment,round_up_enabled FROM invoice_summary WHERE id=$1', [id]);
+  assert.equal(Number(balance.total_amount), 124);
+  assert.equal(Number(balance.remaining_balance), 124);
+  assert.equal(Number(balance.round_up_adjustment), 0.5);
+  assert.equal(balance.round_up_enabled, true);
 });
 
 test('receipts allocate oldest first and keep Cash and GCash distinct', async () => {
