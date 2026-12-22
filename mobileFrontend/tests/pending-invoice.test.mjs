@@ -36,9 +36,13 @@ test('pending invoice edits cannot reduce total below payments already recorded'
   assert.match(result.error, /lower than payments/);
 });
 
-test('completed and delivered invoices cannot be edited', () => {
-  const result = updatePendingInvoice([product], { ...order, status: 'completed' }, balance, [line(2)]);
-  assert.match(result.error, /Only pending/);
+test('dispatched invoices remain editable and adjust physical stock', () => {
+  const dispatchedProduct = { ...product, stockByCasePack: { A: { totalStock: 8, reservedStock: 0, lowStockThreshold: 2 } } };
+  const dispatchedOrder = { ...order, status: 'completed', deliveryStatus: 'delivered' };
+  const result = updatePendingInvoice([dispatchedProduct], dispatchedOrder, balance, [line(2)]);
+  assert.equal(result.error, undefined);
+  assert.equal(result.products[0].stockByCasePack.A.totalStock, 7);
+  assert.equal(result.products[0].stockByCasePack.A.reservedStock, 0);
 });
 
 test('editing items preserves the container deduction and net balance', () => {

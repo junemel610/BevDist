@@ -100,7 +100,7 @@ test('invoice quantity is typable, rejects quarter cases and overstock, and crea
 
 test('invoice details show delivery status and open a zero-valued oldest-first payment form', async () => {
   await invoiceScreen();
-  expect(screen.getByText('Not delivered')).toBeOnTheScreen();
+  expect(screen.getByText('Not dispatched')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: /View details/ }));
   await userEvent.press(screen.getByRole('button', { name: 'Record payment' }));
   expect(screen.getByLabelText('Payment received in pesos')).toHaveDisplayValue('0');
@@ -117,7 +117,7 @@ test('completed invoice shows delivery and hides payment and edit actions', asyn
   app.orders[0] = { ...app.orders[0], status: 'completed', deliveryStatus: 'delivered' };
   app.balances[0] = { ...app.balances[0], amountPaid: 200, remainingBalance: 0, status: 'paid' };
   await invoiceScreen();
-  expect(screen.getByText('Delivered')).toBeOnTheScreen();
+  expect(screen.getByText('Dispatched')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: /View details/ }));
   expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeOnTheScreen();
   expect(screen.queryByText('Edit invoice')).not.toBeOnTheScreen();
@@ -312,11 +312,11 @@ test('saved supplier cost prefills an order and remains independently editable',
   expect(app.addRestockRecord).toHaveBeenCalledWith(app.suppliers[0], [expect.objectContaining({ unitCost: 80, quantity: 1 })], [], []);
 });
 
-test('delivery and cancellation each require confirmation before changing an invoice', async () => {
+test('dispatch and cancellation each require confirmation before changing an invoice', async () => {
   app.balances[0] = { ...app.balances[0], amountPaid: 0, remainingBalance: 200 };
   await invoiceScreen();
   await userEvent.press(screen.getByRole('button', { name: /View details/ }));
-  await userEvent.press(screen.getByText('Mark delivered', { exact: true }));
+  await userEvent.press(screen.getByText('Dispatch invoice', { exact: true }));
   expect(app.updateOrderStatus).not.toHaveBeenCalled();
   await confirm();
   expect(app.updateOrderStatus).toHaveBeenCalledWith('invoice-1', 'completed');

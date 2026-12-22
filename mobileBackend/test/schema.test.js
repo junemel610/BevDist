@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 25);
+  assert.equal((await migrate(pool)).length, 26);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -243,7 +243,7 @@ test('receipts allocate oldest first and keep Cash and GCash distinct', async ()
   assert.equal(dto.paymentTransactions.find(r => r.receiptId === p).method, 'GCash');
 });
 
-test('pending edits preserve history, snapshots and paid amounts', async () => {
+test('pending and dispatched edits preserve history, snapshots and reconcile stock', async () => {
   const f = await fixture();
   const id = await invoice(f, 2);
   await pay(f, 150);
@@ -255,7 +255,10 @@ test('pending edits preserve history, snapshots and paid amounts', async () => {
   await pool.query("UPDATE products SET name='Renamed' WHERE id=$1", [f.product]);
   assert.equal((await one('SELECT product_name_snapshot FROM invoice_items WHERE invoice_id=$1 AND is_active', [id])).product_name_snapshot, 'Test beverage');
   await transitionInvoice(pool, id, 'deliver');
-  await assert.rejects(editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 2 }] }), /Only undelivered/);
+  assert.equal(Number((await one('SELECT total_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code=\'B\'', [f.product])).total_stock_cases), 8.5);
+  await editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 2 }] });
+  assert.equal(Number((await one('SELECT total_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code=\'B\'', [f.product])).total_stock_cases), 8);
+  assert.equal(Number((await one('SELECT count(*) FROM inventory_movements WHERE product_id=$1 AND kind=\'ADJUSTMENT\'', [f.product])).count), 1);
   await assert.rejects(pool.query('DELETE FROM invoices WHERE id=$1', [id]), /instead of deleting/);
 });
 

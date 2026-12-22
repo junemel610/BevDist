@@ -313,12 +313,12 @@ export function OrdersScreen({ navigation, route }) {
         onMarkDelivered={() => {
           if (!detailOrder) return;
           confirmAction({
-            title: 'Mark invoice as delivered?',
+            title: 'Mark invoice as dispatched?',
             message: `${detailOrder.invoiceNumber} for ${detailOrder.customer.name}. It will be completed once it is fully paid.`,
-            confirmLabel: 'Mark delivered',
+            confirmLabel: 'Dispatch invoice',
             onConfirm: async () => {
               if (await updateOrderStatus(detailOrder.id, 'completed')) setDetailOrder(null);
-              else Alert.alert('Could not update invoice', 'This invoice may already be delivered or cancelled.');
+              else Alert.alert('Could not dispatch invoice', 'This invoice may already be dispatched or cancelled.');
             },
           });
         }}
@@ -939,19 +939,19 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
             <Text style={styles.invoiceExportLabel}>{exporting === 'excel' ? 'Preparing…' : 'Export Excel'}</Text>
           </Pressable>
         </View>
-        {order.lifecycleStatus === 'pending' && order.deliveryStatus !== 'delivered' ? (
+        {order.lifecycleStatus !== 'cancelled' ? (
           <View style={styles.invoiceManagementActions}>
             <Pressable onPress={onEdit} style={({ pressed }) => [styles.footerButton, styles.footerButtonOutline, pressed && styles.pressed]}>
               <Text style={styles.footerOutlineText}>Edit invoice</Text>
             </Pressable>
-            {order.amountPaid === 0 ? (
+            {order.amountPaid === 0 && order.deliveryStatus !== 'delivered' ? (
               <Pressable onPress={onCancel} style={({ pressed }) => [styles.footerButton, styles.footerButtonOutline, pressed && styles.pressed]}>
                 <Text style={styles.footerOutlineText}>Cancel invoice</Text>
               </Pressable>
             ) : null}
-            <Pressable onPress={onMarkDelivered} style={({ pressed }) => [styles.footerButton, styles.createSubmit, pressed && styles.pressed]}>
-              <Text style={styles.createSubmitText}>Mark delivered</Text>
-            </Pressable>
+            {order.deliveryStatus !== 'delivered' && <Pressable onPress={onMarkDelivered} style={({ pressed }) => [styles.footerButton, styles.createSubmit, pressed && styles.pressed]}>
+              <Text style={styles.createSubmitText}>Dispatch invoice</Text>
+            </Pressable>}
           </View>
         ) : null}
       </View>

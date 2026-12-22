@@ -8,8 +8,8 @@ const quantitiesByPack = items => items.reduce((result, item) => {
 }, {});
 
 export function updatePendingInvoice(products, order, balance, items) {
-  if (!order || order.status !== 'pending' || order.deliveryStatus === 'delivered') {
-    return { error: 'Only pending, undelivered invoices can be edited.' };
+  if (!order || order.status === 'cancelled') {
+    return { error: 'Cancelled invoices cannot be edited.' };
   }
   if (!items.length || items.some(item => {
     const product = products.find(candidate => candidate.id === item.productId);
@@ -31,7 +31,9 @@ export function updatePendingInvoice(products, order, balance, items) {
       const oldQuantity = previous[key] || 0;
       const newQuantity = next[key] || 0;
       if (newQuantity > availableStock(product, packId) + oldQuantity) return null;
-      stockByCasePack[packId] = { ...stock, reservedStock: stock.reservedStock - oldQuantity + newQuantity };
+      stockByCasePack[packId] = order.deliveryStatus === 'delivered'
+        ? { ...stock, totalStock: stock.totalStock + oldQuantity - newQuantity }
+        : { ...stock, reservedStock: stock.reservedStock - oldQuantity + newQuantity };
     }
     return { ...product, stockByCasePack };
   });

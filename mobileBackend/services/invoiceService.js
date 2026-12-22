@@ -71,24 +71,39 @@ async function createInvoice(pool, input, actorId) {
   });
 }
 
-async function editInvoice(pool, invoiceId, { items, containerReturns }) {
+async function editInvoice(pool, invoiceId, { items, containerReturns }, actorId = null) {
   return transaction(pool, async client => {
-    const invoice = (await client.query('SELECT customer_id FROM invoices WHERE id=$1', [invoiceId])).rows[0];
+    const invoice = (await client.query('SELECT customer_id, delivered_at, created_by FROM invoices WHERE id=$1', [invoiceId])).rows[0];
     if (!invoice) throw new HttpError(404, 'Invoice not found');
     await lockCustomer(client, invoice.customer_id);
     await client.query('SELECT id FROM invoices WHERE id=$1 FOR UPDATE', [invoiceId]);
     const previous = (await client.query(`SELECT product_id,pack_code,
       sum(quantity_cases * case_price_snapshot) / nullif(sum(quantity_cases),0) AS case_price_snapshot
       FROM invoice_items WHERE invoice_id=$1 AND is_active GROUP BY product_id,pack_code`, [invoiceId])).rows;
+    const oldRows = (await client.query(`SELECT product_id,pack_code,sum(quantity_cases) AS quantity
+      FROM invoice_items WHERE invoice_id=$1 AND is_active GROUP BY product_id,pack_code`, [invoiceId])).rows;
+    const previousQuantities = new Map(oldRows.map(row => [`${row.product_id}:${row.pack_code}`, Number(row.quantity)]));
     const retainedPrices = Object.fromEntries(previous.map(row => [`${row.product_id}:${row.pack_code}`, row.case_price_snapshot]));
     const currentReturns = (await client.query('SELECT * FROM invoice_container_returns WHERE invoice_id=$1 AND is_active', [invoiceId])).rows;
     const returns = containerReturns ?? currentReturns.map(row => ({
       returnTypeId: row.return_type_id, type: row.label_snapshot, quantity: row.quantity_cases,
       amountPerCase: row.refund_per_case_snapshot, kind: row.entry_kind,
     }));
+    if (invoice.delivered_at) await client.query("SELECT set_config('app.allow_dispatched_invoice_edit','on',true)");
     await client.query('UPDATE invoice_items SET is_active=false WHERE invoice_id=$1 AND is_active', [invoiceId]);
     await client.query('UPDATE invoice_container_returns SET is_active=false WHERE invoice_id=$1 AND is_active', [invoiceId]);
     await addInvoiceLines(client, invoiceId, items, returns, retainedPrices);
+    if (invoice.delivered_at) {
+      const nextQuantities = new Map(items.map(item => [`${item.productId}:${item.packId}`, Number(item.quantity)]));
+      const keys = [...new Set([...previousQuantities.keys(), ...nextQuantities.keys()])].sort();
+      for (const key of keys) {
+        const delta = (previousQuantities.get(key) || 0) - (nextQuantities.get(key) || 0);
+        if (!delta) continue;
+        const [productId, packId] = key.split(':');
+        await client.query(`INSERT INTO inventory_movements(product_id,pack_code,kind,quantity_delta,request_key,reason,created_by)
+          VALUES ($1,$2,'ADJUSTMENT',$3,$4,$5,$6)`, [productId, packId, delta, require('node:crypto').randomUUID(), `Dispatched invoice ${invoiceId} correction`, actorId || invoice.created_by]);
+      }
+    }
     return invoiceId;
   });
 }
