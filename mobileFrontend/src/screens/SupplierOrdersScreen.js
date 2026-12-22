@@ -159,7 +159,7 @@ export function SupplierOrdersScreen() {
       setError('');
     };
     if (items.length) {
-      confirmAction({ title: 'Change supplier?', message: 'Changing suppliers will clear the products in this order.', confirmLabel: 'Change supplier', onConfirm: apply });
+      confirmAction({ title: 'Change supplier?', message: 'Changing suppliers will clear the products in this purchase.', confirmLabel: 'Change supplier', onConfirm: apply });
       return;
     }
     apply();
@@ -209,7 +209,7 @@ export function SupplierOrdersScreen() {
       setSupplierEditorVisible(false);
       setError('');
     };
-    if (items.length) confirmAction({ title: 'Change supplier?', message: 'Changing suppliers will clear the products in this order.', confirmLabel: 'Change supplier', onConfirm: apply });
+    if (items.length) confirmAction({ title: 'Change supplier?', message: 'Changing suppliers will clear the products in this purchase.', confirmLabel: 'Change supplier', onConfirm: apply });
     else apply();
   };
 
@@ -294,9 +294,9 @@ export function SupplierOrdersScreen() {
     const deposits = recordedReturns.filter(item => item.kind === 'deposit').reduce((sum, item) => sum + item.quantity * item.creditPerUnit, 0);
     if (returnCredit > productCost + deposits) { setError('Return credits cannot exceed the product cost plus deposits.'); return; }
     confirmAction({
-      title: editingRecord ? 'Save supplier order changes?' : 'Save supplier order?',
+      title: editingRecord ? 'Save purchase changes?' : 'Save purchase?',
       message: `${supplier}: ${orderItems.length} ${orderItems.length === 1 ? 'product' : 'products'} · Net cost ${formatPeso(productCost + deposits - returnCredit)}.`,
-      confirmLabel: editingRecord ? 'Save changes' : 'Save order',
+      confirmLabel: editingRecord ? 'Save changes' : 'Save purchase',
       onConfirm: async () => {
         if (editingRecord) await editRestockRecord(editingRecord.id, supplierRecord.id, existingItems, recordedReturns);
         else await addRestockRecord(supplierRecord, existingItems, recordedReturns, newProductPayload);
@@ -307,7 +307,7 @@ export function SupplierOrdersScreen() {
         setReturnedCases([]);
         setEditingRecord(null);
         setError('');
-        setNotice('Supplier order saved. Inventory updated.');
+        setNotice('Purchase saved. Inventory updated.');
         setHistoryMode(true);
       },
     });
@@ -318,8 +318,8 @@ export function SupplierOrdersScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={[styles.pageHeading, styles.pageHeadingBand]}>
           <View style={styles.headingCopy}>
-            <Text accessibilityRole="header" style={styles.title}>Supplier orders</Text>
-            <Text style={styles.subtitle}>{`${restockRecords.length} received ${restockRecords.length === 1 ? 'order' : 'orders'}`}</Text>
+            <Text accessibilityRole="header" style={styles.title}>Purchases</Text>
+            <Text style={styles.subtitle}>{`${restockRecords.length} received ${restockRecords.length === 1 ? 'purchase' : 'purchases'}`}</Text>
           </View>
           <Pressable
             onPress={() => {
@@ -327,19 +327,19 @@ export function SupplierOrdersScreen() {
               setHistoryMode(false);
             }}
             accessibilityRole="button"
-            accessibilityLabel="Create supplier order"
+            accessibilityLabel="Create purchase"
             style={({ pressed }) => [styles.headingAction, pressed && styles.pressed]}
           >
             <MaterialIcons name="add" size={20} color={theme.colors.primary} accessible={false} />
-            <Text style={styles.headingActionLabel}>{compact ? 'Create' : 'Create supplier order'}</Text>
+            <Text style={styles.headingActionLabel}>{compact ? 'Create' : 'Create purchase'}</Text>
           </Pressable>
         </View>
 
         {historyMode && <View style={styles.historySection}>
           <View style={styles.historyHeading}>
             <View>
-              <Text style={styles.sectionTitle}>Supplier order history</Text>
-              <Text style={styles.sectionHint}>{historyRecords.length} matching {historyRecords.length === 1 ? 'order' : 'orders'}</Text>
+              <Text style={styles.sectionTitle}>Purchase history</Text>
+              <Text style={styles.sectionHint}>{historyRecords.length} matching {historyRecords.length === 1 ? 'purchase' : 'purchases'}</Text>
             </View>
             <MaterialIcons name="history" size={22} color={theme.colors.primary} accessible={false} />
           </View>
@@ -361,7 +361,7 @@ export function SupplierOrdersScreen() {
           </ScrollView>
           <View style={styles.historyResults}>
             {historyRecords.length ? pagedHistoryRecords.map(record => (
-              <Pressable key={record.id} onPress={() => setSelectedRecord(record)} accessibilityRole="button" accessibilityLabel={`View ${record.supplier} supplier order from ${record.date}`} accessibilityHint="Opens supplier order details" style={({ pressed }) => [styles.historyRow, pressed && styles.pressed]}>
+              <Pressable key={record.id} onPress={() => setSelectedRecord(record)} accessibilityRole="button" accessibilityLabel={`View ${record.supplier} purchase from ${record.date}`} accessibilityHint="Opens purchase details" style={({ pressed }) => [styles.historyRow, pressed && styles.pressed]}>
                 <View style={styles.historyIcon}><MaterialIcons name="local-shipping" size={18} color={theme.colors.primary} accessible={false} /></View>
                 <View style={styles.historyCopy}>
                   <Text style={styles.historySupplier}>{record.supplier}</Text>
@@ -373,7 +373,7 @@ export function SupplierOrdersScreen() {
                 </View>
                 <MaterialIcons name="chevron-right" size={22} color={theme.colors.textLight} accessible={false} />
               </Pressable>
-            )) : <Text style={styles.historyEmpty}>{restockRecords.length ? 'No supplier orders match these filters.' : 'Saved supplier orders will appear here.'}</Text>}
+            )) : <Text style={styles.historyEmpty}>{restockRecords.length ? 'No purchases match these filters.' : 'Saved purchases will appear here.'}</Text>}
             <PaginationControls page={currentHistoryPage} totalItems={historyRecords.length} onPageChange={setHistoryPage} />
           </View>
         </View>}
@@ -383,10 +383,10 @@ export function SupplierOrdersScreen() {
             <ScrollView style={styles.createScroll} contentContainerStyle={styles.createContent} keyboardShouldPersistTaps="handled">
               <View style={styles.createHeader}>
                 <View style={styles.createHeaderCopy}>
-                  <Text accessibilityRole="header" style={styles.createTitle}>{editingRecord ? 'Edit supplier order' : 'Supplier order'}</Text>
+                  <Text accessibilityRole="header" style={styles.createTitle}>{editingRecord ? 'Edit purchase' : 'Purchase'}</Text>
                   <Text style={styles.createSubtitle}>{editingRecord ? 'Update supplier, product lines, deposits, and returns. Stock adjustments are recorded.' : 'Record products received and deposit or return adjustments.'}</Text>
                 </View>
-                <Pressable onPress={requestCloseOrder} accessibilityRole="button" accessibilityLabel="Close create supplier order" style={({ pressed }) => [styles.createClose, pressed && styles.pressed]}>
+                <Pressable onPress={requestCloseOrder} accessibilityRole="button" accessibilityLabel="Close create purchase" style={({ pressed }) => [styles.createClose, pressed && styles.pressed]}>
                   <MaterialIcons name="close" size={22} color={theme.colors.onPrimary} accessible={false} />
                 </Pressable>
               </View>
@@ -462,7 +462,7 @@ export function SupplierOrdersScreen() {
           <ProductPickerTrigger
             onPress={() => { setProductSearch(''); setPickerVisible(true); }}
             disabled={!supplierRecord}
-            accessibilityLabel="Select supplier order products"
+            accessibilityLabel="Select purchase products"
           />
 
           <View style={styles.productTableHeader}>
@@ -527,7 +527,7 @@ export function SupplierOrdersScreen() {
             rows={returnEditorRows}
             onChange={rows => setReturnedCases(rows.map(item => ({ rowKey: item.rowKey, type: item.type, kind: item.kind || 'return', quantity: item.quantity, creditPerUnit: item.amountPerCase })))}
             sectionTitle="Deposit / Return"
-            helperText="Deposits add to the supplier order cost. Returns reduce it."
+            helperText="Deposits add to the purchase cost. Returns reduce it."
             showKindSelector
             minimumQuantity={0}
             initialQuantity={0}
@@ -541,7 +541,7 @@ export function SupplierOrdersScreen() {
         </View>
 
         <View style={styles.summarySection}>
-          <Text style={styles.sectionTitle}>Order total</Text>
+          <Text style={styles.sectionTitle}>Purchase total</Text>
           <SummaryLine label="Products received" amount={totals.productCost} />
           <SummaryLine label="Deposits" amount={totals.depositTotal} positive />
           <SummaryLine label="Returned case credits" amount={totals.returnCredit} negative />
@@ -553,9 +553,9 @@ export function SupplierOrdersScreen() {
                 <Text style={styles.footerCaption}>Net cost</Text>
                 <Text style={styles.footerAmount}>{formatPeso(totals.netCost)}</Text>
               </View>
-              <Pressable onPress={saveOrder} accessibilityRole="button" accessibilityLabel="Save supplier order" style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
+              <Pressable onPress={saveOrder} accessibilityRole="button" accessibilityLabel="Save purchase" style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
                 <MaterialIcons name="save" size={19} color={theme.colors.onPrimary} accessible={false} />
-                <Text style={styles.saveLabel}>{editingRecord ? 'Save changes' : 'Save supplier order'}</Text>
+                <Text style={styles.saveLabel}>{editingRecord ? 'Save changes' : 'Save purchase'}</Text>
               </Pressable>
             </View>
             </View>
@@ -565,11 +565,11 @@ export function SupplierOrdersScreen() {
 
       <DiscardDraftModal
         visible={discardOrderVisible}
-        title={editingRecord ? 'Discard supplier order changes?' : 'Discard this supplier order?'}
-        message={editingRecord ? 'Your edits have not been saved. Leaving now will keep the saved supplier order and stock as they are.' : 'This order has not been saved. Leaving now will discard the supplier, products, quantities, and deposit or return adjustments in this draft.'}
+        title={editingRecord ? 'Discard purchase changes?' : 'Discard this purchase?'}
+        message={editingRecord ? 'Your edits have not been saved. Leaving now will keep the saved purchase and stock as they are.' : 'This purchase has not been saved. Leaving now will discard the supplier, products, quantities, and deposit or return adjustments in this draft.'}
         onKeepEditing={() => setDiscardOrderVisible(false)}
         onDiscard={discardSupplierOrder}
-        discardLabel={editingRecord ? 'Discard changes' : 'Discard order'}
+        discardLabel={editingRecord ? 'Discard changes' : 'Discard purchase'}
       />
 
       <Modal visible={pickerVisible} transparent animationType="slide" onRequestClose={() => setPickerVisible(false)}>
@@ -639,7 +639,7 @@ export function SupplierOrdersScreen() {
             <TextInput value={supplierForm.address} onChangeText={address => setSupplierForm(current => ({ ...current, address }))} placeholder="Supplier address" placeholderTextColor={theme.colors.placeholder} style={styles.input} accessibilityLabel="New supplier address" />
             {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
             <Pressable onPress={saveSupplierDraft} accessibilityRole="button" style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
-              <Text style={styles.saveLabel}>Use supplier in this order</Text>
+              <Text style={styles.saveLabel}>Use supplier in this purchase</Text>
             </Pressable>
           </ScrollView>
         </View>
@@ -687,10 +687,10 @@ export function SupplierOrdersScreen() {
           <View style={styles.detailSheet}>
             <View style={styles.pickerHeading}>
               <View style={styles.headingCopy}>
-                <Text style={styles.pickerTitle}>Supplier order details</Text>
+                <Text style={styles.pickerTitle}>Purchase details</Text>
                 <Text style={styles.sectionHint}>{selectedRecord?.supplier} · {selectedRecord?.date}</Text>
               </View>
-              <Pressable onPress={() => setSelectedRecord(null)} accessibilityRole="button" accessibilityLabel="Close supplier order details" style={styles.closeButton}>
+              <Pressable onPress={() => setSelectedRecord(null)} accessibilityRole="button" accessibilityLabel="Close purchase details" style={styles.closeButton}>
                 <MaterialIcons name="close" size={22} color={theme.colors.textLight} accessible={false} />
               </Pressable>
             </View>
@@ -724,9 +724,9 @@ export function SupplierOrdersScreen() {
                 </View>
               </View>
             </ScrollView>
-            <Pressable onPress={() => beginEditRecord(selectedRecord)} accessibilityRole="button" accessibilityLabel={`Edit supplier order ${selectedRecord?.orderNumber || ''}`} style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
+            <Pressable onPress={() => beginEditRecord(selectedRecord)} accessibilityRole="button" accessibilityLabel={`Edit purchase ${selectedRecord?.orderNumber || ''}`} style={({ pressed }) => [styles.saveButton, pressed && styles.pressed]}>
               <MaterialIcons name="edit" size={18} color={theme.colors.onPrimary} accessible={false} />
-              <Text style={styles.saveLabel}>Edit supplier order</Text>
+              <Text style={styles.saveLabel}>Edit purchase</Text>
             </Pressable>
           </View>
         </View>

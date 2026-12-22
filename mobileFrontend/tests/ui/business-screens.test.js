@@ -301,36 +301,37 @@ test('dashboard shows payment methods and quick create opens the invoice modal r
   expect(navigation.navigate).toHaveBeenCalledWith('Invoices', expect.objectContaining({ screen: 'InvoicesMain', params: expect.objectContaining({ openCreateInvoiceToken: expect.any(Number) }) }));
 });
 
-test('supplier order validates empty orders before creating a receipt', async () => {
+test('purchase validates empty orders before creating a receipt', async () => {
   await render(<SupplierOrdersScreen />);
-  await userEvent.press(screen.getByRole('button', { name: 'Create supplier order', exact: true }));
+  await userEvent.press(screen.getByRole('button', { name: 'Create purchase', exact: true }));
   await userEvent.press(screen.getByRole('button', { name: 'Select supplier Supplier One' }));
-  await userEvent.press(screen.getByRole('button', { name: /Save supplier order|Save order/ }));
+  await userEvent.press(screen.getByRole('button', { name: /Save purchase|Save order/ }));
   expect(screen.getByText('Add at least one product line before saving.')).toBeOnTheScreen();
   expect(app.addRestockRecord).not.toHaveBeenCalled();
 });
 
-test('invoice and supplier order create actions open modals from the page header', async () => {
+test('invoice and purchase create actions open modals from the page header', async () => {
   await invoiceScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Create invoice' }));
   expect(screen.getByText("Mila's Store")).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Close create invoice' }));
 
   const rendered = await render(<SupplierOrdersScreen />);
-  expect(screen.getByText('Supplier order history')).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('button', { name: 'Create supplier order', exact: true }));
+  expect(screen.getByText('Purchase history')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Create purchase', exact: true }));
   expect(screen.getByLabelText(/Order number ORD-\d{6}-\d{8}/)).toBeOnTheScreen();
-  expect(screen.getByText('Supplier order', { exact: true })).toBeOnTheScreen();
+  expect(screen.getByText('Purchase', { exact: true })).toBeOnTheScreen();
   expect(screen.getAllByText('Products received').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Net cost').length).toBeGreaterThan(0);
-  expect(screen.queryByText('Recent supplier orders')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Save supplier order' })).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('button', { name: 'Close create supplier order', exact: true }));
-  expect(screen.getByText('Supplier order history')).toBeOnTheScreen();
+  expect(screen.queryByText('Recent purchases')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Save purchase' })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Close create purchase', exact: true }));
+  await userEvent.press(screen.getByRole('button', { name: 'Discard purchase', exact: true }));
+  expect(screen.getByText('Purchase history')).toBeOnTheScreen();
   await rendered.unmount();
 });
 
-test('supplier order history filters by custom dates and supplier and opens matching order details', async () => {
+test('purchase history filters by custom dates and supplier and opens matching order details', async () => {
   app.restockRecords = [
     { id: 'history-pepsi', orderNumber: 'SUP-00000001', supplier: 'Pepsi', date: '2026-10-24', items: [{ productName: 'Pepsi 8oz', packLabel: 'Case', quantity: 1, unitCost: 172 }], returnedCases: [], netCost: 172 },
     { id: 'history-other', orderNumber: 'SUP-00000002', supplier: 'Supplier One', date: '2026-11-02', items: [{ productName: 'Cola', packLabel: 'Case', quantity: 1, unitCost: 80 }], returnedCases: [], netCost: 80 },
@@ -340,17 +341,17 @@ test('supplier order history filters by custom dates and supplier and opens matc
   await fireEvent.changeText(screen.getByLabelText('Order history start date'), '2026-10-01');
   await fireEvent.changeText(screen.getByLabelText('Order history end date'), '2026-10-31');
   await userEvent.press(screen.getByRole('button', { name: 'Pepsi' }));
-  expect(screen.getByText('1 matching order')).toBeOnTheScreen();
+  expect(screen.getByText('1 matching purchase')).toBeOnTheScreen();
   expect(screen.getAllByText('Pepsi').length).toBeGreaterThan(0);
-  expect(screen.queryByRole('button', { name: 'View Supplier One supplier order from 2026-11-02' })).toBeNull();
-  await userEvent.press(screen.getByRole('button', { name: 'View Pepsi supplier order from 2026-10-24' }));
+  expect(screen.queryByRole('button', { name: 'View Supplier One purchase from 2026-11-02' })).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: 'View Pepsi purchase from 2026-10-24' }));
   expect(screen.getByText('Pepsi 8oz')).toBeOnTheScreen();
 });
 
 test('saved supplier cost prefills an order and remains independently editable', async () => {
   app.products[0].supplierCosts = { B: 72 };
   await render(<SupplierOrdersScreen />);
-  await userEvent.press(screen.getByRole('button', { name: 'Create supplier order', exact: true }));
+  await userEvent.press(screen.getByRole('button', { name: 'Create purchase', exact: true }));
   await userEvent.press(screen.getByRole('button', { name: 'Select supplier Supplier One' }));
   await userEvent.press(screen.getByRole('button', { name: 'Add product' }));
   await userEvent.press(screen.getByRole('button', { name: /Cola/ }));
@@ -358,7 +359,7 @@ test('saved supplier cost prefills an order and remains independently editable',
   expect(cost).toHaveDisplayValue('72');
   await fireEvent.changeText(cost, '80');
   await fireEvent.changeText(screen.getByLabelText('Cola quantity in cases'), '1');
-  await userEvent.press(screen.getByRole('button', { name: /Save supplier order|Save order/ }));
+  await userEvent.press(screen.getByRole('button', { name: /Save purchase|Save order/ }));
   await confirm();
   expect(app.addRestockRecord).toHaveBeenCalledWith(app.suppliers[0], [expect.objectContaining({ unitCost: 80, quantity: 1 })], [], []);
 });
@@ -398,22 +399,22 @@ test('invoice deposit and return rows switch type and submit the chosen amount c
   expect(app.createOrder).toHaveBeenCalledWith(app.customers[0], expect.any(Array), [{ kind: 'deposit', type: 'Bottle crate', quantity: 1, amountPerCase: 20 }]);
 });
 
-test('supplier order accepts half cases, confirms saving and opens historical details', async () => {
+test('purchase accepts half cases, confirms saving and opens historical details', async () => {
   app.restockRecords = [{ id: 'history-1', supplier: 'Supplier One', date: '2026-10-24', items: [{ productName: 'Historic Cola', packLabel: 'A', quantity: 1, unitCost: 80 }], returnedCases: [], netCost: 80 }];
   await render(<SupplierOrdersScreen />);
-  await userEvent.press(screen.getByRole('button', { name: 'Create supplier order', exact: true }));
+  await userEvent.press(screen.getByRole('button', { name: 'Create purchase', exact: true }));
   await userEvent.press(screen.getByRole('button', { name: 'Select supplier Supplier One' }));
   await userEvent.press(screen.getByRole('button', { name: 'Add product' }));
   await userEvent.press(screen.getByRole('button', { name: /Cola/ }));
   await fireEvent.changeText(screen.getByLabelText('Cola quantity in cases'), '0.5');
   await fireEvent.changeText(screen.getByLabelText('Cola supplier cost per case in pesos'), '80');
-  await userEvent.press(screen.getByRole('button', { name: /Save supplier order|Save order/ }));
+  await userEvent.press(screen.getByRole('button', { name: /Save purchase|Save order/ }));
   expect(app.addRestockRecord).not.toHaveBeenCalled();
   await confirm();
   expect(app.addRestockRecord).toHaveBeenCalledWith(app.suppliers[0], [expect.objectContaining({ quantity: 0.5, unitCost: 80, packId: 'B' })], [], []);
-  await userEvent.press(screen.getByRole('button', { name: 'View Supplier One supplier order from 2026-10-24' }));
+  await userEvent.press(screen.getByRole('button', { name: 'View Supplier One purchase from 2026-10-24' }));
   expect(screen.getByText('Historic Cola')).toBeOnTheScreen();
-  await userEvent.press(screen.getByRole('button', { name: 'Close supplier order details' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Close purchase details' }));
   expect(screen.queryByText('Historic Cola')).not.toBeOnTheScreen();
 });
 

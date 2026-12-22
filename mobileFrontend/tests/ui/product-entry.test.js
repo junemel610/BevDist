@@ -23,7 +23,7 @@ async function stockForm() {
 const saveProduct = () => fireEvent.press(screen.getAllByRole('button', { name: 'Add product', exact: true }).at(-1));
 async function receiptLine() {
   await render(<SupplierOrdersScreen />);
-  await press('Create supplier order');
+  await press('Create purchase');
   await press('Select supplier Supplier One');
   await press('Add product');
   await fireEvent.press(screen.getByRole('button', { name: /Cola/ }));
@@ -45,9 +45,9 @@ test('supplier cost entry shows a peso prefix and uses a short numeric hint', as
   expect(screen.getByLabelText('Cola supplier cost per case in pesos').props.placeholder).toBe('0');
 });
 
-test('supplier order requires an explicit supplier selection before product picking', async () => {
+test('purchase requires an explicit supplier selection before product picking', async () => {
   await render(<SupplierOrdersScreen />);
-  await press('Create supplier order');
+  await press('Create purchase');
   expect(screen.getByText('Select Supplier')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Add product' })).toBeDisabled();
   const supplier = screen.getByRole('button', { name: 'Select supplier Supplier One' });
@@ -154,7 +154,7 @@ test('opening and closing a new supplier preserves the receipt draft', async () 
 
 test('new supplier and single-pack product are saved together with a supplier receipt', async () => {
   await render(<SupplierOrdersScreen />);
-  await press('Create supplier order');
+  await press('Create purchase');
   await press('New supplier'); await fill('New supplier name', 'New Depot'); await press('Use supplier in this order');
   await press('Add product'); await fireEvent.press(screen.getByRole('button', { name: /Create a new product/ }));
   await fill('New product name', 'New Drink');
@@ -162,7 +162,7 @@ test('new supplier and single-pack product are saved together with a supplier re
   await press('Add product lines');
   expect(app.addRestockRecord).not.toHaveBeenCalled();
   await fill('New Drink quantity in cases', '0.5'); await fill('New Drink supplier cost per case in pesos', '40');
-  await press('Save supplier order'); await confirm();
+  await press('Save purchase'); await confirm();
   expect(app.addRestockRecord).toHaveBeenCalledWith(expect.objectContaining({ name: 'New Depot' }), [], [], [{ name: 'New Drink', packs: [{ packId: 'B', casePrice: 100, quantity: 0.5, unitCost: 40 }] }]);
 });
 
@@ -173,19 +173,19 @@ test('return lines can be named, use half-case controls and validate refund per 
   await press('Increase quantity for return line 1');
   await fill('Return line 1 container or item', 'Bottle crate');
   await fill('Returned cases, row 1', '0.25');
-  await press('Save supplier order');
+  await press('Save purchase');
   expect(screen.getByText('Returned quantities must use half-case steps, starting at 0.5 case.')).toBeOnTheScreen();
   expect(confirmAction).not.toHaveBeenCalled();
   await fill('Returned cases, row 1', '0.5');
-  await press('Save supplier order');
+  await press('Save purchase');
   expect(screen.getByText('Enter a refund per case for each returned item.')).toBeOnTheScreen();
   for (const price of ['-1', '1.001', 'abc', '0']) {
-    await fill('Return line 1 refund per case in pesos', price); await press('Save supplier order');
+    await fill('Return line 1 refund per case in pesos', price); await press('Save purchase');
     expect(confirmAction).not.toHaveBeenCalled();
   }
-  await fill('Return line 1 refund per case in pesos', '201'); await press('Save supplier order');
+  await fill('Return line 1 refund per case in pesos', '201'); await press('Save purchase');
   expect(screen.getByText('Return credits cannot exceed the product cost.')).toBeOnTheScreen();
-  await fill('Return line 1 refund per case in pesos', '20'); await press('Save supplier order'); await confirm();
+  await fill('Return line 1 refund per case in pesos', '20'); await press('Save purchase'); await confirm();
   expect(app.addRestockRecord).toHaveBeenCalledWith(app.suppliers[0], expect.any(Array), [{ type: 'Bottle crate', quantity: 0.5, creditPerUnit: 20 }], []);
 });
 
@@ -194,6 +194,6 @@ test('empty return lines do not require a name or price and can be removed', asy
   await press('Add return line');
   await fill('Return line 1 refund per case in pesos', '99');
   await press('Remove return line 1');
-  await press('Save supplier order'); await confirm();
+  await press('Save purchase'); await confirm();
   expect(app.addRestockRecord).toHaveBeenCalledWith(app.suppliers[0], expect.any(Array), [], []);
 });

@@ -9,7 +9,7 @@ import { invoiceSummary } from './salesSummary';
 
 const actions = [
   { label: 'Create Invoice', icon: 'add', route: 'Invoices', primary: true },
-  { label: 'Supplier Orders', icon: 'local-shipping', route: 'Orders' },
+  { label: 'Purchases', icon: 'local-shipping', route: 'Orders' },
   { label: 'Outstanding Balances', icon: 'account-balance-wallet', route: 'Balances' },
 ];
 const statuses = {

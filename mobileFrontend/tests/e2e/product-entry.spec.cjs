@@ -90,7 +90,7 @@ test('stock product form fixes the unit to one generic Case', async ({ page, req
 
 test('receipt product search, new-product validation and supplier form cancellation preserve draft lines', async ({ page, request }) => {
   const data = await business(request);
-  await signIn(page); await tab(page, 'Orders'); await createSupplierOrder(page); await selectSupplier(page, data.supplierName);
+  await signIn(page); await tab(page, 'Purchases'); await createSupplierOrder(page); await selectSupplier(page, data.supplierName);
   await page.getByRole('button', { name: 'Add product', exact: true }).click();
   await page.getByLabel('Search products', { exact: true }).fill('zz-missing');
   await expect(activeText(page, 'No matching products. You can create a new product above.')).toBeVisible();
@@ -117,7 +117,7 @@ test('receipt product search, new-product validation and supplier form cancellat
 
 test('new supplier and new product receipt save only on confirmation with manual return credit', async ({ page, request }, testInfo) => {
   const data = await business(request), supplierName = unique('Receipt Depot'), name = unique('Receipt Drink');
-  await signIn(page); await tab(page, 'Orders'); await createSupplierOrder(page);
+  await signIn(page); await tab(page, 'Purchases'); await createSupplierOrder(page);
   await page.getByRole('button', { name: 'New supplier', exact: true }).click();
   await page.getByLabel('New supplier name').fill(supplierName);
   await page.getByLabel('New supplier contact').fill('09123');
@@ -133,7 +133,7 @@ test('new supplier and new product receipt save only on confirmation with manual
   await minus.click(); await expect(minus).toBeDisabled();
   await page.getByRole('button', { name: 'Increase quantity for return line 1', exact: true }).click();
   await page.getByLabel('Return line 1 container or item').fill('Bottle crate');
-  const save = () => page.getByRole('button', { name: 'Save supplier order' }).click();
+  const save = () => page.getByRole('button', { name: 'Save purchase' }).click();
   await save(); await expect(page.getByText('Enter a refund per case for each returned item.', { exact: true }).last()).toBeVisible();
   await page.getByLabel('Return line 1 refund per case in pesos').fill('81');
   await save(); await expect(page.getByText('Return credits cannot exceed the product cost.', { exact: true }).last()).toBeVisible();
@@ -142,8 +142,8 @@ test('new supplier and new product receipt save only on confirmation with manual
   await confirm(page, save, false);
   expect((await data.snapshot()).suppliers.some(s => s.name === supplierName)).toBe(false);
   await confirm(page, save);
-  await expect(activeText(page, 'Supplier order saved. Inventory updated.')).toBeVisible();
-  const details = page.getByRole('button', { name: new RegExp(`View ${supplierName} supplier order`) });
+  await expect(activeText(page, 'Purchase saved. Inventory updated.')).toBeVisible();
+  const details = page.getByRole('button', { name: new RegExp(`View ${supplierName} purchase`) });
   await expect(details).toBeVisible();
   const snapshot = await data.snapshot(), supplier = snapshot.suppliers.find(s => s.name === supplierName);
   expect(supplier).toMatchObject({ contact: '09123', address: 'Warehouse' });
@@ -151,13 +151,13 @@ test('new supplier and new product receipt save only on confirmation with manual
   expect(product.supplierId).toBe(supplier.id); expect(product.casePackIds).toEqual(['B']);
   expect(product.stockByCasePack.B.totalStock).toBe(0.5);
   expect(snapshot.restockRecords.find(r => r.supplier === supplierName)).toMatchObject({ totalProductCost: 40, totalReturnedCredit: 10, netCost: 30 });
-  await details.click(); await expect(page.getByLabel('Close supplier order details')).toBeVisible();
+  await details.click(); await expect(page.getByLabel('Close purchase details')).toBeVisible();
 });
 
 test('supplier receipt saves a new supplier and multiple new products without case returns', async ({ page, request }) => {
   const data = await business(request), supplierName = unique('No Return Depot');
   const productNames = ['No Return Soda', 'No Return Water', 'No Return Juice'].map(unique);
-  await signIn(page); await tab(page, 'Orders'); await createSupplierOrder(page);
+  await signIn(page); await tab(page, 'Purchases'); await createSupplierOrder(page);
   await page.getByRole('button', { name: 'New supplier', exact: true }).click();
   await page.getByLabel('New supplier name', { exact: true }).fill(supplierName);
   await page.getByRole('button', { name: 'Use supplier in this order' }).click();
@@ -166,8 +166,8 @@ test('supplier receipt saves a new supplier and multiple new products without ca
     await page.getByLabel(`${productName} quantity in cases`, { exact: true }).fill('0.5');
     await page.getByLabel(`${productName} supplier cost per case in pesos`, { exact: true }).fill('80');
   }
-  await confirm(page, () => page.getByRole('button', { name: 'Save supplier order' }).click());
-  await expect(activeText(page, 'Supplier order saved. Inventory updated.')).toBeVisible();
+  await confirm(page, () => page.getByRole('button', { name: 'Save purchase' }).click());
+  await expect(activeText(page, 'Purchase saved. Inventory updated.')).toBeVisible();
   const snapshot = await data.snapshot();
   const savedProducts = snapshot.products.filter(product => productNames.includes(product.name));
   expect(savedProducts).toHaveLength(3);
@@ -177,15 +177,15 @@ test('supplier receipt saves a new supplier and multiple new products without ca
 
 test('existing supplier can receive a new product and remove then re-add a draft product', async ({ page, request }) => {
   const data = await business(request), name = unique('Case Receipt');
-  await signIn(page); await tab(page, 'Orders'); await createSupplierOrder(page); await selectSupplier(page, data.supplierName);
+  await signIn(page); await tab(page, 'Purchases'); await createSupplierOrder(page); await selectSupplier(page, data.supplierName);
   await newReceiptProduct(page, name);
   await page.getByRole('button', { name: `Remove ${name} Case`, exact: true }).click();
   await expect(activeText(page, 'No products added')).toBeVisible();
   await newReceiptProduct(page, name);
   await page.getByLabel(`${name} quantity in cases`, { exact: true }).fill('0.5');
   await page.getByLabel(`${name} supplier cost per case in pesos`, { exact: true }).fill('80');
-  await confirm(page, () => page.getByRole('button', { name: 'Save supplier order' }).click());
-  await expect(page.getByRole('button', { name: new RegExp(`View ${data.supplierName} supplier order`) })).toBeVisible();
+  await confirm(page, () => page.getByRole('button', { name: 'Save purchase' }).click());
+  await expect(page.getByRole('button', { name: new RegExp(`View ${data.supplierName} purchase`) })).toBeVisible();
   const snapshot = await data.snapshot();
   expect(snapshot.products.filter(p => p.name === name)).toHaveLength(1);
   expect(snapshot.products.find(p => p.name === name).stockByCasePack.B.totalStock).toBe(0.5);
@@ -193,15 +193,15 @@ test('existing supplier can receive a new product and remove then re-add a draft
 
 test('rejected supplier receipt keeps draft available for correction and retry', async ({ page, request }) => {
   const data = await business(request), name = unique('Retry Drink');
-  await signIn(page); await tab(page, 'Orders'); await createSupplierOrder(page); await selectSupplier(page, data.supplierName);
+  await signIn(page); await tab(page, 'Purchases'); await createSupplierOrder(page); await selectSupplier(page, data.supplierName);
   await newReceiptProduct(page, name);
   await page.getByLabel(`${name} quantity in cases`, { exact: true }).fill('0.5');
   await page.getByLabel(`${name} supplier cost per case in pesos`, { exact: true }).fill('80');
   await page.route(`${apiURL}/supplier-orders`, route => route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Review supplier receipt' }) }), { times: 1 });
-  await rejectedSave(page, () => page.getByRole('button', { name: 'Save supplier order' }).click(), /receipt|failed|request/i);
+  await rejectedSave(page, () => page.getByRole('button', { name: 'Save purchase' }).click(), /receipt|failed|request/i);
   expect((await data.snapshot()).products.some(p => p.name === name)).toBe(false);
   await expect(page.getByLabel(`${name} quantity in cases`, { exact: true })).toHaveValue('0.5');
-  await confirm(page, () => page.getByRole('button', { name: 'Save supplier order' }).click());
-  await expect(page.getByRole('button', { name: new RegExp(`View ${data.supplierName} supplier order`) })).toBeVisible();
+  await confirm(page, () => page.getByRole('button', { name: 'Save purchase' }).click());
+  await expect(page.getByRole('button', { name: new RegExp(`View ${data.supplierName} purchase`) })).toBeVisible();
   expect((await data.snapshot()).products.filter(p => p.name === name)).toHaveLength(1);
 });

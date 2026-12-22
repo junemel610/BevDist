@@ -65,7 +65,7 @@ test('balance status filters, search/clear and payment form close retain histori
 
 test('dashboard supplier, balances and View All shortcuts open their actual navigation stacks', async ({ page }) => {
   await signIn(page);
-  for (const [action, heading] of [['Supplier Orders', 'Supplier order'], ['Outstanding Balances', 'Balance tracker'], ['View all invoices', 'Invoice management']]) {
+  for (const [action, heading] of [['Purchases', 'Purchase'], ['Outstanding Balances', 'Balance tracker'], ['View all invoices', 'Invoice management']]) {
     await page.getByRole('button', { name: new RegExp(action, 'i') }).click();
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
     await tab(page, 'Home');

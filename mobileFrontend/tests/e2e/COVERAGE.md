@@ -6,7 +6,7 @@ The suite contains **44 scenarios**, each run on desktop Chromium and Pixel 7 br
 | --- | --- | --- |
 | Login | Required fields, wrong credentials, successful sign-in, network retry, failed bootstrap hides private screens, expired/revoked session returns to login | `app`, `recovery` |
 | Profile | Actual profile tab, refresh success/failure/retry, sign-out confirmation/cancellation, failed sign-out preserves the session | `app`, `recovery` |
-| Navigation / Dashboard | Every main tab, quick-create opens modal directly, Supplier Orders / Outstanding Balances shortcuts, View All invoices | `app`, `payments-dashboard` |
+| Navigation / Dashboard | Every main tab, quick-create opens modal directly, Purchases / Outstanding Balances shortcuts, View All invoices | `app`, `payments-dashboard` |
 | Dashboard calculations | Expected invoice value, cash actual sales, daily Cash / GCash / Bank Transfer values reconcile after browser payment saves; chart headings and rendered SVGs | `payments-dashboard` |
 | Invoice creation | Existing and inline new customers, contact/address persistence, typed quantities, plus/minus half-case controls, empty cart, quarter-case and overstock rejection, confirmation cancellation, reload persistence | `app`, `invoices` |
 | Invoice units | One generic case unit per product, half-case entry, direct per-product case price, and reserved stock verified in persisted data | `invoices` |

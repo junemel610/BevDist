@@ -11,7 +11,7 @@ async function signIn(page) {
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
 }
 async function tab(page, name) { await page.getByRole('tab', { name: new RegExp(name) }).click(); }
-async function createSupplierOrder(page) { await page.getByRole('button', { name: 'Create supplier order', exact: true }).click(); }
+async function createSupplierOrder(page) { await page.getByRole('button', { name: 'Create purchase', exact: true }).click(); }
 async function confirm(page, action, accept = true) {
   const dialog = page.waitForEvent('dialog');
   const click = action();

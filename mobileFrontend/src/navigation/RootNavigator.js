@@ -48,7 +48,7 @@ function OrdersStackScreen() {
   );
 }
 const InventoryStackScreen = createStackScreen('Inventory', InventoryScreen);
-const SupplierOrdersStackScreen = createStackScreen('Orders', SupplierOrdersScreen);
+const SupplierOrdersStackScreen = createStackScreen('Purchases', SupplierOrdersScreen);
 function BalancesStackScreen() {
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
@@ -72,7 +72,7 @@ const tabLabels = {
   Dashboard: 'Home',
   Invoices: 'Invoice',
   Inventory: 'Stock',
-  Orders: 'Orders',
+  Orders: 'Purchases',
   Balances: 'Balance',
   Profile: 'Profile',
 };

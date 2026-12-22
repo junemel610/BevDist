@@ -16,7 +16,7 @@ test('login validation, real navigation, refresh and confirmed sign-out', async 
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
-  for (const [label, heading] of [['Invoice', 'Invoice management'], ['Stock', 'Inventory'], ['Orders', 'Supplier order'], ['Balance', 'Balance tracker'], ['Profile', 'My profile']]) {
+  for (const [label, heading] of [['Invoice', 'Invoice management'], ['Stock', 'Inventory'], ['Purchases', 'Purchases'], ['Balance', 'Balance tracker'], ['Profile', 'My profile']]) {
     await tab(page, label);
     await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   }
@@ -36,13 +36,13 @@ test('Invoice and Orders share matching create/history screen navigation', async
   await expect(page.getByLabel('Close create invoice', { exact: true })).toBeVisible();
   await page.getByLabel('Close create invoice', { exact: true }).click();
 
-  await tab(page, 'Orders');
-  await expect(page.getByText('Supplier order history', { exact: true })).toBeVisible();
+  await tab(page, 'Purchases');
+  await expect(page.getByText('Purchase history', { exact: true })).toBeVisible();
   await createSupplierOrder(page);
-  await expect(page.getByLabel('Close create supplier order', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Close create purchase', { exact: true })).toBeVisible();
   await expect(page.getByLabel(/^Order number ORD-\d{6}-\d{8}$/)).toBeVisible();
-  await page.getByLabel('Close create supplier order', { exact: true }).click();
-  await expect(page.getByText('Supplier order history', { exact: true })).toBeVisible();
+  await page.getByLabel('Close create purchase', { exact: true }).click();
+  await expect(page.getByText('Purchase history', { exact: true })).toBeVisible();
 });
 
 test('quick create validates cases, applies container refunds and persists an invoice', async ({ page, request }) => {
@@ -136,21 +136,21 @@ test('inventory editing changes case stock and zero-stock deletion archives the 
   expect(archived.orders.find(o => o.id === history.id)).toMatchObject({ status: 'completed', grandTotal: 2000 });
 });
 
-test('supplier orders persist half-case receipts and open their details', async ({ page, request }) => {
+test('purchases persist half-case receipts and open their details', async ({ page, request }) => {
   const data = await business(request);
   await signIn(page);
-  await tab(page, 'Orders');
+  await tab(page, 'Purchases');
   await createSupplierOrder(page);
   await page.getByRole('button', { name: new RegExp(data.supplierName) }).click();
   await page.getByRole('button', { name: /Add product/ }).click();
   await page.getByRole('button', { name: new RegExp(data.product.name) }).click();
   await page.getByLabel(`${data.product.name} quantity in cases`, { exact: true }).fill('0.5');
   await page.getByLabel(`${data.product.name} supplier cost per case in pesos`, { exact: true }).fill('80');
-  await confirm(page, () => page.getByRole('button', { name: 'Save supplier order' }).click());
-  const details = page.getByRole('button', { name: new RegExp(`View ${data.supplierName} supplier order`) });
+  await confirm(page, () => page.getByRole('button', { name: 'Save purchase' }).click());
+  const details = page.getByRole('button', { name: new RegExp(`View ${data.supplierName} purchase`) });
   await expect(details).toBeVisible();
   await details.click();
-  await expect(page.getByRole('button', { name: 'Close supplier order details' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close purchase details' })).toBeVisible();
   const snapshot = await data.snapshot();
   expect(snapshot.products.find(p => p.id === data.product.id).stockByCasePack.B.totalStock).toBe(20.5);
 });
