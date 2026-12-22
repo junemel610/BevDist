@@ -113,6 +113,12 @@ test('invoice details show delivery status and open a zero-valued oldest-first p
   expect(app.recordCustomerPayment).toHaveBeenCalledWith({ id: 'customer-1' }, 200, 'GCash');
 });
 
+test('invoice screen opens a balance-selected invoice directly', async () => {
+  await invoiceScreen({ openInvoiceId: 'invoice-1' });
+  expect(await screen.findByText('Customer details')).toBeOnTheScreen();
+  expect(screen.getAllByText('INV-001').length).toBeGreaterThan(0);
+});
+
 test('completed invoice shows delivery and hides payment and edit actions', async () => {
   app.orders[0] = { ...app.orders[0], status: 'completed', deliveryStatus: 'delivered' };
   app.balances[0] = { ...app.balances[0], amountPaid: 200, remainingBalance: 0, status: 'paid' };
@@ -193,12 +199,24 @@ test('inventory card separates case stock, selling price, and supplier cost with
 });
 
 test('balances open payments at zero and prevent a zero-value submission', async () => {
+  app.balances[0] = { ...app.balances[0], deliveryStatus: 'delivered' };
   await render(<BalancesScreen navigation={navigation} />);
   await userEvent.press(screen.getByRole('button', { name: /Record customer payment/ }));
   expect(screen.getByLabelText('Payment received in pesos')).toHaveDisplayValue('0');
   await userEvent.press(screen.getByRole('button', { name: 'Record payment', exact: true }));
   expect(screen.getByText(/Enter an amount above/)).toBeOnTheScreen();
   expect(app.recordCustomerPayment).not.toHaveBeenCalled();
+});
+
+test('balance records hide due dates and open the selected invoice', async () => {
+  await render(<BalancesScreen navigation={navigation} />);
+  expect(screen.queryByText(/Due 2099/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Overdue/ })).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: 'View invoice INV-001, balance ₱150' }));
+  expect(navigation.navigate).toHaveBeenCalledWith('Invoices', {
+    screen: 'InvoicesMain',
+    params: { openInvoiceId: 'invoice-1' },
+  });
 });
 
 test('customer credits are searchable and balances link to the full list', async () => {

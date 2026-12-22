@@ -22,17 +22,19 @@ import { PaginationControls, PAGE_SIZE } from '../components/ui/PaginationContro
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'unpaid', label: 'Unpaid' },
-  { key: 'overdue', label: 'Overdue' },
   { key: 'paid', label: 'Paid' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
 const STATUS = {
   paid: { label: 'Paid', color: theme.colors.success, background: theme.colors.successSoft, icon: 'check-circle-outline' },
   unpaid: { label: 'Unpaid', color: theme.colors.warning, background: theme.colors.warningSoft, icon: 'schedule' },
-  overdue: { label: 'Overdue', color: theme.colors.danger, background: theme.colors.dangerSoft, icon: 'error-outline' },
   cancelled: { label: 'Cancelled', color: theme.colors.textLight, background: theme.colors.surfaceMuted, icon: 'cancel' },
 };
 const formatPeso = amount => `₱${Number(amount ?? 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
+const visibleBalanceStatus = balance => {
+  const status = balanceStatus(balance);
+  return status === 'overdue' ? 'unpaid' : status;
+};
 
 export function BalancesScreen({ navigation }) {
   const { balances, customers, orders, customerCredits = {} } = useApp();
@@ -50,12 +52,12 @@ export function BalancesScreen({ navigation }) {
 
   const records = useMemo(() => balances.map(balance => ({
     ...balance,
-    status: balanceStatus(balance),
+    status: visibleBalanceStatus(balance),
   })), [balances]);
   const counts = useMemo(() => records.reduce((result, balance) => {
     if (Object.hasOwn(result, balance.status)) result[balance.status] += 1;
     return result;
-  }, { all: records.length, unpaid: 0, overdue: 0, paid: 0, cancelled: 0 }), [records]);
+  }, { all: records.length, unpaid: 0, paid: 0, cancelled: 0 }), [records]);
   const outstanding = useMemo(() => records.reduce((sum, balance) => (
     balance.status === 'paid' ? sum : sum + Math.max(0, Number(balance.remainingBalance) || 0)
   ), 0), [records]);
@@ -64,9 +66,9 @@ export function BalancesScreen({ navigation }) {
   const customerAccounts = useMemo(() => groupOpenCustomerBalances(balances, orders), [balances, orders]);
   const visibleBalances = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    if (['all', 'unpaid', 'overdue'].includes(activeFilter)) {
+    if (['all', 'unpaid'].includes(activeFilter)) {
       const accountRows = customerAccounts
-        .filter(account => activeFilter === 'all' || account.balances.some(balance => balanceStatus(balance) === activeFilter))
+        .filter(account => activeFilter === 'all' || account.balances.some(balance => visibleBalanceStatus(balance) === activeFilter))
         .filter(account => !query || account.customerName.toLocaleLowerCase().includes(query)
           || account.balances.some(balance => balance.invoiceNumber.toLocaleLowerCase().includes(query)))
         .map(account => ({ ...account, kind: 'account' }));
@@ -79,8 +81,7 @@ export function BalancesScreen({ navigation }) {
     }
     return records.filter(balance => balance.status === activeFilter
       && (!query || balance.customerName.toLocaleLowerCase().includes(query)
-        || balance.invoiceNumber.toLocaleLowerCase().includes(query)))
-      .slice().sort((a, b) => b.dueDate.localeCompare(a.dueDate));
+        || balance.invoiceNumber.toLocaleLowerCase().includes(query)));
   }, [records, customerAccounts, activeFilter, search]);
   const pageCount = Math.max(1, Math.ceil(visibleBalances.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -88,6 +89,10 @@ export function BalancesScreen({ navigation }) {
   const changePageFilter = setter => value => { setter(value); setPage(1); };
 
   const openPayment = account => { setSelectedAccount(account); setNotice(''); };
+  const viewInvoice = balance => navigation.getParent()?.navigate('Invoices', {
+    screen: 'InvoicesMain',
+    params: { openInvoiceId: balance.orderId || balance.id },
+  });
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -177,8 +182,8 @@ export function BalancesScreen({ navigation }) {
           </View>
         )}
         renderItem={({ item }) => item.kind === 'account'
-          ? <CustomerAccountCard account={item} onPay={() => openPayment(item)} />
-          : <BalanceCard balance={item} />}
+          ? <CustomerAccountCard account={item} onPay={() => openPayment(item)} onViewInvoice={viewInvoice} />
+          : <BalanceCard balance={item} onViewInvoice={viewInvoice} />}
         ItemSeparatorComponent={() => <View style={styles.cardSeparator} />}
         ListEmptyComponent={(
           <View style={styles.emptyState}>
@@ -200,7 +205,7 @@ export function BalancesScreen({ navigation }) {
   );
 }
 
-function BalanceCard({ balance }) {
+function BalanceCard({ balance, onViewInvoice }) {
   const status = STATUS[balance.status] ?? STATUS.unpaid;
   const total = Math.max(0, Number(balance.totalAmount) || 0);
   const paid = Math.min(total, Math.max(0, Number(balance.amountPaid) || 0));
@@ -211,7 +216,10 @@ function BalanceCard({ balance }) {
       <View style={styles.cardTop}>
         <View style={styles.customerBlock}>
           <Text style={styles.customerName}>{balance.customerName}</Text>
-          <Text style={styles.invoiceMeta}>{balance.invoiceNumber} · Due {balance.dueDate}</Text>
+          <Pressable onPress={() => onViewInvoice(balance)} accessibilityRole="button" accessibilityLabel={`View invoice ${balance.invoiceNumber}`} style={styles.invoiceLink}>
+            <Text style={styles.invoiceLinkText}>View invoice · {balance.invoiceNumber}</Text>
+            <MaterialIcons name="chevron-right" size={18} color={theme.colors.primary} accessible={false} />
+          </Pressable>
         </View>
         <View style={[styles.statusBadge, { backgroundColor: status.background }]}>
           <MaterialIcons name={status.icon} size={14} color={status.color} accessible={false} />
@@ -237,7 +245,7 @@ function BalanceCard({ balance }) {
   );
 }
 
-function CustomerAccountCard({ account, onPay }) {
+function CustomerAccountCard({ account, onPay, onViewInvoice }) {
   const hasDispatchedBalance = account.balances.some(balance => balance.deliveryStatus === 'delivered');
   return (
     <View style={styles.accountCard}>
@@ -252,13 +260,13 @@ function CustomerAccountCard({ account, onPay }) {
       </View>
       <View style={styles.accountInvoices}>
         {account.balances.map(balance => (
-          <View key={balance.id} style={styles.accountInvoiceRow}>
+          <Pressable key={balance.id} onPress={() => onViewInvoice(balance)} accessibilityRole="button" accessibilityLabel={`View invoice ${balance.invoiceNumber}, balance ${formatPeso(balance.remainingBalance)}`} style={({ pressed }) => [styles.accountInvoiceRow, pressed && styles.pressed]}>
             <View style={styles.customerBlock}>
               <Text style={styles.accountInvoiceNumber}>{balance.invoiceNumber}</Text>
-              <Text style={styles.accountInvoiceMeta}>Paid {formatPeso(balance.amountPaid)} · Due {balance.dueDate}</Text>
+              <Text style={styles.accountInvoiceMeta}>Paid {formatPeso(balance.amountPaid)} · Tap to view invoice</Text>
             </View>
-            <Text style={styles.accountInvoiceDue}>{formatPeso(balance.remainingBalance)}</Text>
-          </View>
+            <Text style={styles.accountInvoiceBalance}>{formatPeso(balance.remainingBalance)}</Text>
+          </Pressable>
         ))}
       </View>
       <View style={styles.accountFooter}>
@@ -303,9 +311,11 @@ const styles = StyleSheet.create({
   accountIcon: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center', borderRadius: 11, backgroundColor: theme.colors.primarySoft },
   accountInvoices: { marginTop: theme.spacing.md, paddingLeft: theme.spacing.xs },
   accountInvoiceRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, borderTopWidth: 1, borderTopColor: theme.colors.border },
+  invoiceLink: { minHeight: 36, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2 },
+  invoiceLinkText: { color: theme.colors.primary, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.semibold },
   accountInvoiceNumber: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   accountInvoiceMeta: { color: theme.colors.textLight, fontSize: theme.fontSize.xs, marginTop: 3 },
-  accountInvoiceDue: { color: theme.colors.danger, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
+  accountInvoiceBalance: { color: theme.colors.danger, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   accountFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginTop: theme.spacing.sm, paddingTop: theme.spacing.sm, borderTopWidth: 1, borderTopColor: theme.colors.border },
   accountOutstanding: { color: theme.colors.danger, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, marginTop: 2 },
   searchBox: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginTop: theme.spacing.md, paddingHorizontal: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, backgroundColor: theme.colors.surface },

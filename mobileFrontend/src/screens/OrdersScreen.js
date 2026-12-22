@@ -109,6 +109,18 @@ export function OrdersScreen({ navigation, route }) {
     return () => clearTimeout(timer);
   }, [caseToast]);
 
+  useEffect(() => {
+    const invoiceId = route?.params?.openInvoiceId;
+    if (!invoiceId) return;
+    const invoice = orders.find(order => order.id === invoiceId);
+    if (!invoice) return;
+    setActiveFilter('all');
+    setDateFilter('all');
+    setSearch('');
+    setDetailOrder(invoice);
+    navigation.setParams({ openInvoiceId: undefined });
+  }, [navigation, orders, route?.params?.openInvoiceId]);
+
   const invoiceFor = useCallback(order => invoiceSummary(order, balances.find(balance => balance.orderId === order.id)), [balances]);
   const today = manilaDate();
   const closeInvoiceEditor = () => {
