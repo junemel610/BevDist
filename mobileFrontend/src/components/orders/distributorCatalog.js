@@ -27,7 +27,7 @@ export const DISTRIBUTOR_CATALOG = [
   },
   {
     id: 'san-miguel', name: 'San Miguel', aliases: ['san miguel', 'san miguel brewery'],
-    groups: [{ name: 'Beer', products: ['Red Horse 500mL', 'Red Horse 1L', 'Grande', 'San Mig Light', 'San Mig Beer', 'Stallion', 'San Mig Apple'] }],
+    groups: [{ name: 'Drinks', products: ['Red Horse 500mL', 'Red Horse 1L', 'Grande', 'San Mig Light', 'San Mig Beer', 'Stallion', 'San Mig Apple', 'Super Strong'] }],
   },
   {
     id: 'magnolia', name: 'Magnolia Product', aliases: ['magnolia', 'magnolia product', 'magnolia products'],
