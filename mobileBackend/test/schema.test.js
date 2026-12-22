@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 24);
+  assert.equal((await migrate(pool)).length, 25);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -64,7 +64,7 @@ test('migrations are repeatable and seed the saved product directory with curren
   ]);
   assert.equal((await one('SELECT count(*) AS count FROM suppliers')).count, '6');
   assert.equal((await one('SELECT count(*) AS count FROM products')).count, '54');
-  assert.equal((await one('SELECT count(*) AS count FROM product_case_packs WHERE pack_code=\'B\' AND case_price IS NULL')).count, '5');
+  assert.equal((await one('SELECT count(*) AS count FROM product_case_packs WHERE pack_code=\'B\' AND case_price IS NULL')).count, '3');
   assert.equal((await one('SELECT count(*) AS count FROM inventory_movements')).count, '0');
   const catalog = await loadAppData(pool);
   assert.equal(catalog.suppliers.length, 6);
@@ -72,6 +72,11 @@ test('migrations are repeatable and seed the saved product directory with curren
   const cokeTall = catalog.products.find(product => product.name === 'Coke Tall 8oz');
   assert.equal(cokeTall.casePrices.B, 206);
   assert.equal(cokeTall.supplierCosts.B, 171);
+  for (const variantName of ['Cobra Green', 'Cobra Red']) {
+    const variant = catalog.products.find(product => product.name === variantName);
+    assert.equal(variant.casePrices.B, 295);
+    assert.equal(variant.supplierCosts.B, 280);
+  }
   const pepsi = catalog.products.find(product => product.name === 'Pepsi 8oz');
   assert.equal(pepsi.casePrices.B, 207);
   assert.equal(pepsi.supplierCosts.B, 172);
