@@ -35,6 +35,7 @@ test('Invoice and Orders share matching create/history screen navigation', async
   await page.getByRole('button', { name: 'Create invoice', exact: true }).click();
   await expect(page.getByLabel('Close create invoice', { exact: true })).toBeVisible();
   await page.getByLabel('Close create invoice', { exact: true }).click();
+  await page.getByRole('button', { name: 'Discard invoice', exact: true }).click();
 
   await tab(page, 'Purchases');
   await expect(page.getByText('Purchase history', { exact: true })).toBeVisible();
@@ -42,6 +43,7 @@ test('Invoice and Orders share matching create/history screen navigation', async
   await expect(page.getByLabel('Close create purchase', { exact: true })).toBeVisible();
   await expect(page.getByLabel(/^Order number ORD-\d{6}-\d{8}$/)).toBeVisible();
   await page.getByLabel('Close create purchase', { exact: true }).click();
+  await page.getByRole('button', { name: 'Discard purchase', exact: true }).click();
   await expect(page.getByText('Purchase history', { exact: true })).toBeVisible();
 });
 

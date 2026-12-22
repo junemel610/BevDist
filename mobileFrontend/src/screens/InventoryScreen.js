@@ -208,7 +208,7 @@ export function InventoryScreen({ navigation, route }) {
 
   const confirmDeleteProduct = () => confirmAction({
     title: 'Delete this product?',
-    message: `${editingProduct.name} will be archived. Physical and reserved stock must both be zero. Past invoices and supplier order history will remain.`,
+    message: `${editingProduct.name} will be archived. Physical and reserved stock must both be zero. Past invoices and purchase history will remain.`,
     confirmLabel: 'Delete product',
     destructive: true,
     onConfirm: async () => {
