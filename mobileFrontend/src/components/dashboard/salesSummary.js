@@ -12,6 +12,7 @@ export function invoiceSummary(order, balance) {
       ? Math.min(total, Math.max(0, Number(balance.remainingBalance)))
       : total - amountPaid;
   const status = order.status === 'cancelled' ? 'cancelled'
+    : balance?.status === 'transferred' ? 'transferred'
     : remainingBalance === 0 ? 'paid' : received > 0 ? 'partial' : 'unpaid';
 
   return {
@@ -31,9 +32,9 @@ export function salesSummary(orders, balances, paymentTransactions) {
   const summary = orders.reduce((summary, order) => {
     const { totalDue, remainingBalance, status } = invoiceSummary(order, balancesByOrder.get(order.id));
     if (status === 'cancelled') return summary;
-    summary.expected += totalDue;
+    summary.expected += Math.max(0, Number(order.salesTotal ?? totalDue) || 0);
     summary.outstanding += remainingBalance;
-    if (status === 'paid') summary.fullyPaid += 1;
+    if (status === 'paid' || status === 'transferred') summary.fullyPaid += 1;
     else if (status === 'partial' || status === 'unpaid') summary.outstandingInvoices += 1;
     if (orderLifecycleStatus(order, status) === 'completed') summary.completedOrders += 1;
     return summary;
@@ -65,7 +66,7 @@ export function dailySalesSummary(orders, balances, paymentTransactions, today =
     if (order.date !== today || order.status === 'cancelled') return sum;
     const balance = balancesByOrder.get(order.id);
     if (balance?.status === 'cancelled') return sum;
-    return sum + invoiceSummary(order, balance).totalDue;
+    return sum + Math.max(0, Number(order.salesTotal ?? invoiceSummary(order, balance).totalDue) || 0);
   }, 0);
   return {
     expected,

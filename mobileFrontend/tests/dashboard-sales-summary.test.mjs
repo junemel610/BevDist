@@ -132,6 +132,21 @@ test('older and newer customer invoices remain separate in sales and outstanding
   assert.equal(invoiceSummary(orders[1], balances[1]).status, 'unpaid');
 });
 
+test('carried invoice balances stay outstanding once but do not count as new sales', () => {
+  const orders = [
+    { id: 'old', status: 'completed', deliveryStatus: 'delivered', grandTotal: 500, salesTotal: 500 },
+    { id: 'current', status: 'pending', grandTotal: 700, salesTotal: 300, previousBalanceTotal: 400 },
+  ];
+  const balances = [
+    { id: 'old', orderId: 'old', totalAmount: 500, amountPaid: 100, remainingBalance: 0, balanceCarriedForward: 400, status: 'transferred' },
+    { id: 'current', orderId: 'current', totalAmount: 700, amountPaid: 0, remainingBalance: 700, previousBalanceTotal: 400, status: 'unpaid' },
+  ];
+  const summary = salesSummary(orders, balances, []);
+  assert.equal(summary.expected, 800);
+  assert.equal(summary.outstanding, 700);
+  assert.equal(invoiceSummary(orders[0], balances[0]).status, 'transferred');
+});
+
 test('invoice status distinguishes unpaid, partial, paid, and cancelled', async () => {
   const order = { id: 'order', orderNumber: 'ORD-2026-007', grandTotal: 1000, deposit: 0, status: 'pending' };
   assert.equal(invoiceSummary(order, null).status, 'unpaid');

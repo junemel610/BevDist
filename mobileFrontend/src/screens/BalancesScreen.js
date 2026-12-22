@@ -23,15 +23,18 @@ const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'unpaid', label: 'Unpaid' },
   { key: 'paid', label: 'Paid' },
+  { key: 'transferred', label: 'Carried forward' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
 const STATUS = {
   paid: { label: 'Paid', color: theme.colors.success, background: theme.colors.successSoft, icon: 'check-circle-outline' },
+  transferred: { label: 'Carried forward', color: theme.colors.primary, background: theme.colors.primarySoft, icon: 'forward' },
   unpaid: { label: 'Unpaid', color: theme.colors.warning, background: theme.colors.warningSoft, icon: 'schedule' },
   cancelled: { label: 'Cancelled', color: theme.colors.textLight, background: theme.colors.surfaceMuted, icon: 'cancel' },
 };
 const formatPeso = amount => `₱${Number(amount ?? 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 const visibleBalanceStatus = balance => {
+  if (balance.status === 'transferred') return 'transferred';
   const status = balanceStatus(balance);
   return status === 'overdue' ? 'unpaid' : status;
 };
@@ -57,7 +60,7 @@ export function BalancesScreen({ navigation }) {
   const counts = useMemo(() => records.reduce((result, balance) => {
     if (Object.hasOwn(result, balance.status)) result[balance.status] += 1;
     return result;
-  }, { all: records.length, unpaid: 0, paid: 0, cancelled: 0 }), [records]);
+  }, { all: records.length, unpaid: 0, paid: 0, transferred: 0, cancelled: 0 }), [records]);
   const outstanding = useMemo(() => records.reduce((sum, balance) => (
     balance.status === 'paid' ? sum : sum + Math.max(0, Number(balance.remainingBalance) || 0)
   ), 0), [records]);
@@ -73,7 +76,7 @@ export function BalancesScreen({ navigation }) {
           || account.balances.some(balance => balance.invoiceNumber.toLocaleLowerCase().includes(query)))
         .map(account => ({ ...account, kind: 'account' }));
       const historyRows = activeFilter === 'all'
-        ? records.filter(balance => ['paid', 'cancelled'].includes(balance.status)
+        ? records.filter(balance => ['paid', 'transferred', 'cancelled'].includes(balance.status)
           && (!query || balance.customerName.toLocaleLowerCase().includes(query)
             || balance.invoiceNumber.toLocaleLowerCase().includes(query)))
         : [];

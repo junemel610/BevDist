@@ -39,7 +39,7 @@ import { ProductPickerTrigger } from '../components/orders/ProductPickerTrigger'
 const FILTERS = [
   { key: 'all', label: 'All invoices' },
   { key: 'outstanding', label: 'Outstanding' },
-  { key: 'paid', label: 'Fully paid' },
+  { key: 'paid', label: 'Paid / carried' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
 const DATE_FILTERS = [
@@ -50,6 +50,7 @@ const STATUS = {
   unpaid: { label: 'Unpaid', color: theme.colors.danger, background: theme.colors.dangerSoft, icon: 'error-outline' },
   partial: { label: 'Partial', color: theme.colors.warning, background: theme.colors.warningSoft, icon: 'schedule' },
   paid: { label: 'Fully paid', color: theme.colors.success, background: theme.colors.successSoft, icon: 'check-circle-outline' },
+  transferred: { label: 'Carried forward', color: theme.colors.primary, background: theme.colors.primarySoft, icon: 'forward' },
   cancelled: { label: 'Cancelled', color: theme.colors.danger, background: theme.colors.dangerSoft, icon: 'cancel' },
 };
 
@@ -161,7 +162,7 @@ export function OrdersScreen({ navigation, route }) {
     dateScopedOrders.forEach(order => {
       const status = invoiceFor(order).status;
       if (status === 'unpaid' || status === 'partial') result.outstanding += 1;
-      else if (status === 'paid') result.paid += 1;
+      else if (status === 'paid' || status === 'transferred') result.paid += 1;
       else if (status === 'cancelled') result.cancelled += 1;
     });
     return result;
@@ -171,6 +172,7 @@ export function OrdersScreen({ navigation, route }) {
     .map(order => ({ ...order, lifecycleStatus: order.status, ...invoiceFor(order) }))
     .filter(order => activeFilter === 'all'
       || (activeFilter === 'outstanding' && ['unpaid', 'partial'].includes(order.status))
+      || (activeFilter === 'paid' && ['paid', 'transferred'].includes(order.status))
       || order.status === activeFilter)
     .filter(order => {
       const query = search.trim().toLocaleLowerCase();
@@ -408,13 +410,20 @@ export function OrdersScreen({ navigation, route }) {
           const prepared = prepareContainerReturns(containerReturns, subtotal, settlement);
           if (prepared.error) { Alert.alert('Check deposits and returns', prepared.error); return; }
           const baseTotal = prepared.total;
-          const roundingAdjustment = Math.ceil(baseTotal) - baseTotal;
-          const total = baseTotal + roundingAdjustment;
+          const previousBalance = editingOrder
+            ? Math.max(0, Number(editingOrder.previousBalanceTotal) || 0)
+            : balances.filter(balance => balance.customerId === (selectedCustomer?.id || null)
+              && balance.deliveryStatus === 'delivered' && Number(balance.remainingBalance) > 0)
+              .reduce((sum, balance) => sum + Number(balance.remainingBalance), 0);
+          const totalBeforeRounding = baseTotal + previousBalance;
+          const roundingAdjustment = Math.ceil(totalBeforeRounding) - totalBeforeRounding;
+          const total = totalBeforeRounding + roundingAdjustment;
           setInvoiceConfirmation({
             title: editingOrder ? 'Save invoice changes?' : 'Create this invoice?',
             customerName,
             productLineCount: items.length,
             total,
+            previousBalance,
             roundingAdjustment,
             deposit: prepared.deposit,
             refund: prepared.refund,
@@ -493,6 +502,7 @@ function InvoiceSaveConfirmation({ confirmation, onClose, onConfirm }) {
             <Text style={styles.confirmationTotalLabel}>Grand total</Text>
             <Text style={styles.confirmationTotalValue}>{money(confirmation.total)}</Text>
           </View>
+          {confirmation.previousBalance > 0 && <Text style={styles.confirmationDetail}>Previous balance added · +{money(confirmation.previousBalance)}</Text>}
           {confirmation.roundingAdjustment > 0 && <Text style={styles.confirmationDetail}>Round-up adjustment · +{money(confirmation.roundingAdjustment)}</Text>}
           {confirmation.deposit > 0 && <Text style={styles.confirmationDetail}>Deposits added · +{money(confirmation.deposit)}</Text>}
           {confirmation.refund > 0 && <Text style={styles.confirmationDetail}>Returns deducted · −{money(confirmation.refund)}</Text>}
@@ -634,8 +644,6 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
   }, 0);
   const prepared = prepareContainerReturns(containerReturns, subtotal, balances.find(balance => balance.orderId === editingOrder?.id)?.amountPaid || 0);
   const baseTotal = prepared.total ?? subtotal;
-  const roundingAdjustment = Math.ceil(baseTotal) - baseTotal;
-  const total = baseTotal + roundingAdjustment;
   const itemCount = Object.values(cart).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0);
   const selectedProducts = products.filter(product => casePacksForProduct(product).some(pack => Number(cart[`${product.id}:${pack.id}`]) > 0));
   const invalidQuantity = products.some(product => casePacksForProduct(product).some(pack => {
@@ -697,6 +705,15 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
         : account.customerName.toLocaleLowerCase() === customerIdentity.name.trim().toLocaleLowerCase()
     ))
     : null;
+  const carryableBalances = openAccount?.balances.filter(balance => (
+    balance.deliveryStatus === 'delivered' && Number(balance.remainingBalance) > 0
+  )) || [];
+  const previousBalance = editingOrder
+    ? Math.max(0, Number(editingOrder.previousBalanceTotal) || 0)
+    : carryableBalances.reduce((sum, balance) => sum + Number(balance.remainingBalance), 0);
+  const totalBeforeRounding = baseTotal + previousBalance;
+  const roundingAdjustment = Math.ceil(totalBeforeRounding) - totalBeforeRounding;
+  const total = totalBeforeRounding + roundingAdjustment;
   const closeLabel = editingOrder ? 'Close edit pending invoice' : 'Close create invoice';
   const invoiceNumberPreview = editingOrder?.invoiceNumber || nextInvoiceNumber(orders);
   const paidSoFar = Number(balances.find(balance => balance.orderId === editingOrder?.id)?.amountPaid) || 0;
@@ -878,6 +895,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
         <SummaryLine label="Product subtotal" value={formatPeso(subtotal)} />
         <SummaryLine label="Deposits added" value={`+${formatPeso(prepared.deposit || 0)}`} />
         <SummaryLine label="Returns deducted" value={`−${formatPeso(prepared.refund || 0)}`} />
+        {previousBalance > 0 && <SummaryLine label="Previous balance" value={`+${formatPeso(previousBalance)}`} />}
         {roundingAdjustment > 0 && <SummaryLine label="Rounding adjustment" value={`+${formatPeso(roundingAdjustment)}`} />}
         <View style={styles.invoiceGrandTotalRow}>
           <Text style={styles.invoiceGrandTotalLabel}>Grand total</Text>
@@ -885,24 +903,12 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
         </View>
         <SummaryLine label="Payments and credit applied" value={`−${formatPeso(paidSoFar)}`} />
         <SummaryLine label="Remaining balance" value={formatPeso(balanceDue)} />
-        {!editingOrder && openAccount?.balances.length > 0 && (
+        {!editingOrder && carryableBalances.length > 0 && (
           <View style={styles.openInvoiceNotice}>
-            <Text style={styles.openInvoiceTitle}>Previous unpaid or partially paid invoices</Text>
-            <Text style={styles.openInvoiceHelp}>Previous outstanding total · {formatPeso(openAccount.outstanding)}</Text>
-            {openAccount.balances.map(balance => (
-              <View key={balance.id} style={styles.openInvoiceRow}>
-                <View style={styles.openInvoiceCopy}>
-                  <Text style={styles.openInvoiceNumber}>{balance.invoiceNumber}</Text>
-                  <Text style={styles.openInvoiceHelp}>{Number(balance.amountPaid) > 0 ? 'Partially paid' : 'Unpaid'}</Text>
-                  <Text style={styles.openInvoiceHelp}>Invoice {formatPeso(balance.totalAmount)} · Paid {formatPeso(balance.amountPaid)}</Text>
-                </View>
-                <View style={styles.openInvoiceBalance}>
-                  <Text style={styles.openInvoiceHelp}>Remaining</Text>
-                  <Text style={styles.openInvoiceAmount}>{formatPeso(balance.remainingBalance)}</Text>
-                </View>
-              </View>
-            ))}
-            <Text style={styles.openInvoiceHelp}>These invoices remain separate and are not included in this invoice total. Record payment after dispatch.</Text>
+            <Text style={styles.openInvoiceTitle}>Previous balance included</Text>
+            <Text style={styles.openInvoiceHelp}>
+              {`${carryableBalances.length} dispatched ${carryableBalances.length === 1 ? 'invoice' : 'invoices'} · ${formatPeso(previousBalance)} will be carried into this invoice. The earlier invoices stay in history.`}
+            </Text>
           </View>
         )}
       </ScrollView>
@@ -984,6 +990,10 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
           <SummaryLine label="Product subtotal" value={formatPeso(order.subtotal)} />
           <SummaryLine label="Deposits added" value={`+${formatPeso(depositTotal)}`} />
           <SummaryLine label="Returns deducted" value={`−${formatPeso(returnTotal)}`} />
+          {order.previousBalanceTotal > 0 && <SummaryLine label="Previous balance" value={`+${formatPeso(order.previousBalanceTotal)}`} />}
+          {order.previousInvoiceNumbers?.length > 0 && <Text style={styles.infoSecondary}>Carried from {order.previousInvoiceNumbers.join(', ')}</Text>}
+          {order.balanceCarriedForward > 0 && <SummaryLine label="Balance carried forward" value={formatPeso(order.balanceCarriedForward)} />}
+          {order.balanceCarriedForwardTo?.length > 0 && <Text style={styles.infoSecondary}>Carried to {order.balanceCarriedForwardTo.join(', ')}</Text>}
           {order.roundUpAdjustment > 0 && <SummaryLine label="Rounding adjustment" value={`+${formatPeso(order.roundUpAdjustment)}`} />}
           <View style={styles.invoiceGrandTotal}>
             <Text style={styles.invoiceTotalLabel}>Grand total</Text>

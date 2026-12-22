@@ -139,16 +139,16 @@ test('invoice screen opens a balance-selected invoice directly', async () => {
   expect(screen.getAllByText('INV-001').length).toBeGreaterThan(0);
 });
 
-test('new invoice shows a selected customer’s previous open invoices separately below its total', async () => {
+test('new invoice adds the selected customer’s dispatched balance as one previous-balance line', async () => {
+  app.orders[0] = { ...app.orders[0], deliveryStatus: 'delivered', deliveredDate: '2026-10-24' };
+  app.balances[0] = { ...app.balances[0], deliveryStatus: 'delivered' };
   await invoiceScreen({ openCreateInvoiceToken: 1 });
   await userEvent.press(screen.getByRole('button', { name: 'Browse saved addresses, paginated list' }));
   await userEvent.press(screen.getAllByText('Ana Store').at(-1));
-  expect(screen.getByText('Previous unpaid or partially paid invoices')).toBeOnTheScreen();
-  expect(screen.getByText('Previous outstanding total · ₱150')).toBeOnTheScreen();
-  expect(screen.getAllByText('INV-001').length).toBeGreaterThan(0);
-  expect(screen.getByText('Invoice ₱200 · Paid ₱50')).toBeOnTheScreen();
-  expect(screen.getByText('Remaining')).toBeOnTheScreen();
-  expect(screen.getByText('These invoices remain separate and are not included in this invoice total. Record payment after dispatch.')).toBeOnTheScreen();
+  expect(screen.getByText('Previous balance included')).toBeOnTheScreen();
+  expect(screen.getByText('Previous balance')).toBeOnTheScreen();
+  expect(screen.getByText('1 dispatched invoice · ₱150 will be carried into this invoice. The earlier invoices stay in history.')).toBeOnTheScreen();
+  expect(screen.getAllByText('₱150').length).toBeGreaterThan(0);
   expect(screen.getByText('Grand total')).toBeOnTheScreen();
 });
 

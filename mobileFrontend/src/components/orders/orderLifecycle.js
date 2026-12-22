@@ -7,7 +7,7 @@ export function orderDeliveryStatus(order) {
 
 export function orderLifecycleStatus(order, paymentStatus) {
   if (order.status === 'cancelled') return 'cancelled';
-  if (orderDeliveryStatus(order) === 'delivered' && paymentStatus === 'paid') return 'completed';
+  if (orderDeliveryStatus(order) === 'delivered' && ['paid', 'transferred'].includes(paymentStatus)) return 'completed';
   return 'pending';
 }
 
