@@ -82,7 +82,8 @@ async function loadAppData(pool) {
       balances: invoices.map(row => ({
         id: row.id, orderId: row.id, customerId: row.customer_id, customerName: row.customer_name_snapshot,
         invoiceNumber: row.invoice_number, totalAmount: Number(row.total_amount), amountPaid: Number(row.amount_paid),
-        appliedCredit: Number(row.credit_applied), remainingBalance: Number(row.remaining_balance), dueDate: row.due, status: row.balance_status,
+        appliedCredit: Number(row.credit_applied), remainingBalance: Number(row.remaining_balance), dueDate: row.due,
+        deliveryStatus: row.delivery_status.toLowerCase(), status: row.balance_status,
       })),
       // Canonical receipts remain separate from the legacy per-invoice ledger display.
       payments: payments.map(row => ({

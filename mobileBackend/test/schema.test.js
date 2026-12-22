@@ -145,9 +145,9 @@ test('delivery, partial payment, refunds, credit, and frontend DTO reconcile', a
   assert.equal(stock.reserved_stock_cases, '1.5');
   assert.equal(stock.available_stock_cases, '8.5');
   assert.equal((await one('SELECT total_amount FROM invoice_summary WHERE id=$1', [id])).total_amount, '130.00');
+  await transitionInvoice(pool, id, 'deliver');
+  await transitionInvoice(pool, id, 'deliver');
   await pay(f, 50);
-  await transitionInvoice(pool, id, 'deliver');
-  await transitionInvoice(pool, id, 'deliver');
   assert.equal((await one('SELECT status FROM invoice_summary WHERE id=$1', [id])).status, 'PENDING');
   stock = await one("SELECT * FROM inventory_stock WHERE product_id=$1 AND pack_code='B'", [f.product]);
   assert.equal(stock.total_stock_cases, '8.5');
@@ -218,6 +218,7 @@ test('rounding migration does not reopen invoices already paid at their original
   await pool.query("UPDATE product_case_packs SET case_price=200.20 WHERE product_id=$1 AND pack_code='B'", [f.product]);
   const id = await invoice(f);
   await pool.query('UPDATE invoice_round_up_options SET enabled=false WHERE invoice_id=$1', [id]);
+  await transitionInvoice(pool, id, 'deliver');
   await pay(f, 200.20);
   await pool.query('UPDATE invoice_round_up_options SET enabled=true WHERE invoice_id=$1', [id]);
   await pool.query(`UPDATE invoice_round_up_options option SET enabled=false
@@ -234,6 +235,8 @@ test('receipts allocate oldest first and keep Cash and GCash distinct', async ()
   const f = await fixture();
   const first = await invoice(f);
   const second = await invoice(f);
+  await transitionInvoice(pool, first, 'deliver');
+  await transitionInvoice(pool, second, 'deliver');
   const p = await pay(f, 150, { method: 'GCash' });
   const rows = (await pool.query('SELECT * FROM payment_allocations WHERE payment_id=$1 ORDER BY allocation_order', [p])).rows;
   assert.deepEqual(rows.map(r => [r.invoice_id, Number(r.amount_applied)]), [[first, 100], [second, 50]]);
@@ -246,8 +249,6 @@ test('receipts allocate oldest first and keep Cash and GCash distinct', async ()
 test('pending and dispatched edits preserve history, snapshots and reconcile stock', async () => {
   const f = await fixture();
   const id = await invoice(f, 2);
-  await pay(f, 150);
-  await assert.rejects(editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 1 }] }), /settlements exceed/);
   assert.equal(Number((await one('SELECT total_amount FROM invoice_summary WHERE id=$1', [id])).total_amount), 200);
   await editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 1.5 }] });
   assert.equal(Number((await one("SELECT count(*) FROM invoice_items WHERE invoice_id=$1 AND pack_code='B' AND NOT is_active", [id])).count), 1);
@@ -255,6 +256,8 @@ test('pending and dispatched edits preserve history, snapshots and reconcile sto
   await pool.query("UPDATE products SET name='Renamed' WHERE id=$1", [f.product]);
   assert.equal((await one('SELECT product_name_snapshot FROM invoice_items WHERE invoice_id=$1 AND is_active', [id])).product_name_snapshot, 'Test beverage');
   await transitionInvoice(pool, id, 'deliver');
+  await pay(f, 150);
+  await assert.rejects(editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 1 }] }), /settlements exceed/);
   assert.equal(Number((await one('SELECT total_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code=\'B\'', [f.product])).total_stock_cases), 8.5);
   await editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 2 }] });
   assert.equal(Number((await one('SELECT total_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code=\'B\'', [f.product])).total_stock_cases), 8);
@@ -284,8 +287,9 @@ test('cancellation releases stock, preserves history, and rejects settled invoic
   assert.equal(Number(cancelled.remaining_balance), 0);
   assert.equal(Number((await one("SELECT available_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code='B'", [f.product])).available_stock_cases), 10);
   const paid = await invoice(f);
+  await transitionInvoice(pool, paid, 'deliver');
   await pay(f, 10);
-  await assert.rejects(transitionInvoice(pool, paid, 'cancel', 'Cancel'), /payment or credit/);
+  await assert.rejects(transitionInvoice(pool, paid, 'cancel', 'Cancel'), /immutable/);
 });
 
 test('half cases, refund totals and stock limits are enforced by PostgreSQL', async () => {
@@ -310,6 +314,7 @@ test('concurrent customers cannot reserve the same last half case', async () => 
 test('concurrent receipts cannot double-pay and excess stays traceable', async () => {
   const f = await fixture();
   const id = await invoice(f);
+  await transitionInvoice(pool, id, 'deliver');
   await Promise.all([pay(f, 80), pay(f, 80)]);
   const b = await one('SELECT * FROM invoice_balances WHERE invoice_id=$1', [id]);
   assert.equal(Number(b.amount_paid), 100);
@@ -340,6 +345,8 @@ test('direct SQL cannot cross customers, alter ledgers, or leave receipts unacco
   const f = await fixture();
   const g = await fixture();
   const id = await invoice(g);
+  const fInvoice = await invoice(f, 0.5);
+  await transitionInvoice(pool, fInvoice, 'deliver');
   await assert.rejects(transaction(pool, async c => {
     const payment = (await c.query(`INSERT INTO payments(customer_id,method,received_amount,request_key,created_by)
       VALUES ($1,'CASH',10,$2,$3) RETURNING id`, [f.customer, randomUUID(), actor])).rows[0];
@@ -347,7 +354,7 @@ test('direct SQL cannot cross customers, alter ledgers, or leave receipts unacco
   }), /customer must match/);
   await assert.rejects(pool.query(`INSERT INTO payments(customer_id,method,received_amount,request_key,created_by)
     VALUES ($1,'CASH',10,$2,$3)`, [f.customer, randomUUID(), actor]), /Receipt must equal/);
-  const receipt = await pay(f, 10);
+  const receipt = await pay(f, 60);
   await assert.rejects(pool.query('DELETE FROM payments WHERE id=$1', [receipt]), /Historical/);
   const source = (await one('SELECT id FROM customer_credit_entries WHERE source_payment_id=$1', [receipt])).id;
   await assert.rejects(pool.query(`INSERT INTO customer_credit_entries(customer_id,entry_type,amount,source_credit_entry_id,invoice_id,created_by)
@@ -560,8 +567,8 @@ test('mobile API helpers complete a persisted business flow without demo IDs', a
     let snapshot = await live.load();
     const product = snapshot.products.find(p => p.id === created.data.id);
     const inv = await live.createOrder(customer, [{ productId: product.id, packId: 'B', quantity: 1.5, casePrice: 1 }]);
-    await live.payment(customer, 50, 'Cash');
     await live.transition(inv.data.id, 'completed');
+    await live.payment(customer, 50, 'Cash');
     snapshot = await live.load();
     assert.equal(snapshot.orders.find(o => o.id === inv.data.id).status, 'pending');
     assert.equal(snapshot.products.find(p => p.id === product.id).stockByCasePack.B.totalStock, 1.5);
@@ -682,18 +689,20 @@ test('authentication rejects expired, incorrectly signed, inactive and revoked s
   assert.equal((await request('/auth/login', 'POST', { username: 'missing-user', password: 'wrong' }, null)).status, 429);
 }));
 
-test('a fully paid undelivered invoice reserves stock until delivery and then becomes immutable', async () => {
+test('payment requires dispatch and dispatched invoices remain editable', async () => {
   const f = await fixture(2);
   const id = await invoice(f, 1);
-  await pay(f, 100);
+  await assert.rejects(pay(f, 100), /Dispatch an invoice before recording payment/);
   let row = await one('SELECT * FROM invoice_summary WHERE id=$1', [id]);
   assert.equal(row.status, 'PENDING');
   assert.equal(row.delivery_status, 'PENDING');
   assert.equal(Number((await one("SELECT total_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code='B'", [f.product])).total_stock_cases), 2);
   await transitionInvoice(pool, id, 'deliver');
+  await pay(f, 100);
   row = await one('SELECT * FROM invoice_summary WHERE id=$1', [id]);
   assert.equal(row.status, 'COMPLETED');
-  await assert.rejects(editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 0.5 }], containerReturns: [] }));
+  await editInvoice(pool, id, { items: [{ productId: f.product, packId: 'B', quantity: 2 }], containerReturns: [] });
+  assert.equal(Number((await one("SELECT total_stock_cases FROM inventory_stock WHERE product_id=$1 AND pack_code='B'", [f.product])).total_stock_cases), 0);
   await assert.rejects(transitionInvoice(pool, id, 'cancel', 'Too late'));
 });
 

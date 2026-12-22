@@ -35,7 +35,7 @@ All business endpoints require `Authorization: Bearer <token>`. Login and health
 | PUT | `/invoices/:id` | `{ items, containerReturns? }`; replaces pending or dispatched lines atomically and reconciles stock for dispatched corrections |
 | POST | `/invoices/:id/deliver` | Deducts stock once; repeated delivery has no further effect |
 | POST | `/invoices/:id/cancel` | `{ reason }`; only undelivered, unsettled invoices |
-| POST | `/customers/:customerId/payments` | `{ requestKey, method, amountReceived, reference? }`; oldest invoice first |
+| POST | `/customers/:customerId/payments` | `{ requestKey, method, amountReceived, reference? }`; requires a dispatched invoice with an outstanding balance and allocates oldest dispatched invoices first |
 | POST / PUT | `/customers`, `/customers/:id` | `{ name, contact?, address? }`; returns saved profile |
 | POST / PUT | `/suppliers`, `/suppliers/:id` | `{ name, contact?, address? }`; returns saved profile |
 | POST / PUT | `/products`, `/products/:id` | `{ name, supplierId, stockStatusOverride?, packs: [{ packId: 'B', ... }] }`; returns `{ id }` |

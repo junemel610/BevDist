@@ -41,7 +41,7 @@ export function CustomerPaymentModal({ customerId, invoiceNumber, onClose, onSav
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <Text style={styles.customer}>{account.customerName}</Text>
         <Text style={styles.help}>Total outstanding: {peso(account.outstanding)}</Text>
-        <Text style={styles.help}>Payment covers this customer’s oldest invoices first, including any older than the invoice you opened.</Text>
+        <Text style={styles.help}>Payment covers the customer’s oldest dispatched invoices first. Undispatched invoices are not eligible yet.</Text>
         <View style={styles.sectionDivider} />
         <Text style={styles.label}>Payment method</Text>
         <View style={styles.methods}>{Object.values(PAYMENT_METHOD).map(option => <Pressable key={option} onPress={() => setMethod(option)} accessibilityRole="radio" accessibilityState={{ checked: method === option }} aria-checked={method === option} style={[styles.method, method === option && styles.selected]}>

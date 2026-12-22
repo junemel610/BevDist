@@ -238,6 +238,7 @@ function BalanceCard({ balance }) {
 }
 
 function CustomerAccountCard({ account, onPay }) {
+  const hasDispatchedBalance = account.balances.some(balance => balance.deliveryStatus === 'delivered');
   return (
     <View style={styles.accountCard}>
       <View style={styles.accountHeading}>
@@ -265,7 +266,7 @@ function CustomerAccountCard({ account, onPay }) {
           <Text style={styles.remainingLabel}>Total outstanding</Text>
           <Text style={styles.accountOutstanding}>{formatPeso(account.outstanding)}</Text>
         </View>
-        <Pressable
+        {hasDispatchedBalance ? <Pressable
           onPress={onPay}
           accessibilityRole="button"
           accessibilityLabel={`Record customer payment for ${account.customerName}, ${formatPeso(account.outstanding)} across ${account.balances.length} invoices`}
@@ -273,7 +274,7 @@ function CustomerAccountCard({ account, onPay }) {
         >
           <MaterialIcons name="payments" size={18} color={theme.colors.onPrimary} accessible={false} />
           <Text style={styles.payLabel}>Record payment</Text>
-        </Pressable>
+        </Pressable> : <Text style={styles.payLabel}>Dispatch an invoice to record payment</Text>}
       </View>
     </View>
   );

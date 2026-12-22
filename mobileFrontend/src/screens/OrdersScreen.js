@@ -928,7 +928,9 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
         </View>
       </ScrollView>
       <View style={styles.invoiceDetailsFooter}>
-        {order.status !== 'cancelled' && order.remainingBalance > 0 && <Pressable onPress={onPay} accessibilityRole="button" style={[styles.footerButton, { backgroundColor: theme.colors.primary }]}><Text style={styles.paymentActionLabel}>Record payment</Text></Pressable>}
+        {order.status !== 'cancelled' && order.remainingBalance > 0 && (order.deliveryStatus === 'delivered'
+          ? <Pressable onPress={onPay} accessibilityRole="button" style={[styles.footerButton, { backgroundColor: theme.colors.primary }]}><Text style={styles.paymentActionLabel}>Record payment</Text></Pressable>
+          : <Text style={styles.infoSecondary}>Dispatch this invoice before recording payment.</Text>)}
         <View style={styles.invoiceExportActions}>
           <Pressable onPress={onExportPdf} disabled={Boolean(exporting)} accessibilityRole="button" accessibilityLabel={`Export ${invoiceNumber} as PDF`} style={({ pressed }) => [styles.invoiceExportButton, pressed && styles.pressed, exporting && styles.exportDisabled]}>
             <MaterialIcons name="picture-as-pdf" size={19} color={theme.colors.primary} accessible={false} />

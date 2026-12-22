@@ -15,10 +15,13 @@ async function recordPayment(pool, { customerId, method, amountReceived, request
       if (!old.matches) throw new HttpError(409, 'Request key reused with different payment');
       return old.id;
     }
+    const eligible = await client.query(`SELECT i.id FROM invoices i JOIN invoice_balances b ON b.invoice_id=i.id
+      WHERE i.customer_id=$1 AND i.cancelled_at IS NULL AND i.delivered_at IS NOT NULL AND b.remaining_balance>0 LIMIT 1`, [customerId]);
+    if (!eligible.rowCount) throw new HttpError(409, 'Dispatch an invoice before recording payment.');
     const payment = (await client.query(`INSERT INTO payments(customer_id,method,received_amount,request_key,reference,created_by)
       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [customerId, dbMethod, amountReceived, requestKey, reference, actorId])).rows[0];
     const invoices = await client.query(`SELECT i.id FROM invoices i JOIN invoice_balances b ON b.invoice_id=i.id
-      WHERE i.customer_id=$1 AND i.cancelled_at IS NULL AND b.remaining_balance>0 ORDER BY i.created_at,i.id FOR UPDATE OF i`, [customerId]);
+      WHERE i.customer_id=$1 AND i.cancelled_at IS NULL AND i.delivered_at IS NOT NULL AND b.remaining_balance>0 ORDER BY i.created_at,i.id FOR UPDATE OF i`, [customerId]);
     let order = 0;
     for (const invoice of invoices.rows) {
       await client.query(`INSERT INTO payment_allocations(payment_id,invoice_id,amount_applied,allocation_order)
