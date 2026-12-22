@@ -17,7 +17,7 @@ export const DISTRIBUTOR_CATALOG = [
   {
     id: 'asia-brewery', name: 'Asia Brewery', aliases: ['asia brewery', 'asia brewing'],
     groups: [
-      { name: 'Drinks', products: ['Cobra', 'Cobra Pet', 'Vitamilk', 'Vitachoco'] },
+      { name: 'Drinks', products: ['Cobra Yellow', 'Cobra Pet', 'Vitamilk', 'Vitachoco'] },
       { name: 'Summit water', products: ['Summit 350mL', 'Summit 500mL', 'Summit 1L'] },
     ],
   },
