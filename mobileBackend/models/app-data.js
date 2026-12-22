@@ -75,7 +75,8 @@ async function loadAppData(pool) {
         items: (items[row.id] || []).map(item => ({ ...caseItem(item), stockQuantity: Number(item.quantity_cases), casePrice: Number(item.case_price_snapshot) })),
         containerReturns: (returns[row.id] || []).map(returnItem),
         subtotal: Number(row.subtotal), containerRefundTotal: Number(row.container_refund_total),
-        containerDepositTotal: Number(row.container_deposit_total), grandTotal: Number(row.total_amount),
+        containerDepositTotal: Number(row.container_deposit_total), roundUpAdjustment: Number(row.round_up_adjustment),
+        roundUpEnabled: row.round_up_enabled, grandTotal: Number(row.total_amount),
         status: row.status.toLowerCase(), deliveryStatus: row.delivery_status.toLowerCase(), date: row.date, deliveredDate: row.delivered_date,
       })),
       balances: invoices.map(row => ({

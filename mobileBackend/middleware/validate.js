@@ -24,7 +24,8 @@ const idParam = name => validate(req => uuid(req.params[name]), 'Invalid record 
 const invoiceBody = validate(req => req.body && list(req.body.items, item, true)
   && new Set(req.body.items.map(line => line.productId)).size === req.body.items.length
   && list(req.body.containerReturns ?? [], invoiceAdjustment), 'Provide valid invoice items, deposits, and returns');
-const invoiceCreate = validate(req => req.body && uuid(req.body.customerId) && uuid(req.body.requestKey) && date(req.body.dueDate), 'Customer, due date, and request key are required');
+const invoiceCreate = validate(req => req.body && uuid(req.body.customerId) && uuid(req.body.requestKey) && date(req.body.dueDate)
+  && (req.body.roundUp == null || typeof req.body.roundUp === 'boolean'), 'Customer, due date, and request key are required');
 const paymentBody = validate(req => req.body && uuid(req.body.requestKey) && amount(req.body.amountReceived)
   && Number(req.body.amountReceived) > 0 && ['Cash','GCash','Bank Transfer'].includes(req.body.method)
   && (req.body.reference == null || text(req.body.reference)), 'Provide a valid payment amount, method, and request key');

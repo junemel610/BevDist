@@ -29,7 +29,7 @@ All business endpoints require `Authorization: Bearer <token>`. Login and health
 | POST | `/auth/login` | `{ username, password }`; returns `{ token, user }` |
 | POST | `/auth/logout` | Revokes all current tokens for that user; returns 204 |
 | GET | `/app-data` | Customers, suppliers, the single generic case unit, products, invoices (`orders` compatibility key), balances, receipts, ledger display, customer credits, supplier orders (`restockRecords`) |
-| POST | `/invoices` | `{ requestKey, customerId, dueDate, items, containerReturns? }`; returns `{ id }` |
+| POST | `/invoices` | `{ requestKey, customerId, dueDate, items, containerReturns?, roundUp? }`; returns `{ id }` |
 | PUT | `/invoices/:id` | `{ items, containerReturns? }`; replaces undelivered pending lines atomically |
 | POST | `/invoices/:id/deliver` | Deducts stock once; repeated delivery has no further effect |
 | POST | `/invoices/:id/cancel` | `{ reason }`; only undelivered, unsettled invoices |

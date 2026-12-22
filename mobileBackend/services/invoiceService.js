@@ -50,8 +50,8 @@ async function applyCredit(client, invoiceId, customerId, actorId) {
 }
 
 async function createInvoice(pool, input, actorId) {
-  const { customerId, items, containerReturns = [], dueDate, requestKey } = input;
-  const requestHash = hash([customerId, items, containerReturns, dueDate, actorId]);
+  const { customerId, items, containerReturns = [], dueDate, requestKey, roundUp = false } = input;
+  const requestHash = hash([customerId, items, containerReturns, dueDate, Boolean(roundUp), actorId]);
   return transaction(pool, async client => {
     await lockCustomer(client, customerId);
     const old = (await client.query('SELECT id,request_hash FROM invoices WHERE request_key=$1', [requestKey])).rows[0];
@@ -60,9 +60,9 @@ async function createInvoice(pool, input, actorId) {
       return old.id;
     }
     const result = await client.query(`INSERT INTO invoices
-      (customer_id, customer_name_snapshot, customer_contact_snapshot, customer_address_snapshot, due_date, created_by, request_key, request_hash)
-      SELECT id,name,contact,address,$2,$3,$4,$5 FROM customers WHERE id=$1 RETURNING id`,
-    [customerId, dueDate, actorId, requestKey, requestHash]);
+      (customer_id, customer_name_snapshot, customer_contact_snapshot, customer_address_snapshot, due_date, created_by, request_key, request_hash, round_up_enabled)
+      SELECT id,name,contact,address,$2,$3,$4,$5,$6 FROM customers WHERE id=$1 RETURNING id`,
+    [customerId, dueDate, actorId, requestKey, requestHash, Boolean(roundUp)]);
     const id = result.rows[0].id;
     await addInvoiceLines(client, id, items, containerReturns);
     await applyCredit(client, id, customerId, actorId);
