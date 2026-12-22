@@ -126,6 +126,8 @@ test('new invoice shows a selected customer’s previous open invoices separatel
   expect(screen.getByText('Previous unpaid or partially paid invoices')).toBeOnTheScreen();
   expect(screen.getByText('Previous outstanding total · ₱150')).toBeOnTheScreen();
   expect(screen.getAllByText('INV-001').length).toBeGreaterThan(0);
+  expect(screen.getByText('Invoice ₱200 · Paid ₱50')).toBeOnTheScreen();
+  expect(screen.getByText('Remaining')).toBeOnTheScreen();
   expect(screen.getByText('These invoices remain separate and are not included in this invoice total. Record payment after dispatch.')).toBeOnTheScreen();
   expect(screen.getByText('Grand total')).toBeOnTheScreen();
 });

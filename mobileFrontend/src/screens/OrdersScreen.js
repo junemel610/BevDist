@@ -841,7 +841,8 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
               <View key={balance.id} style={styles.openInvoiceRow}>
                 <View style={styles.openInvoiceCopy}>
                   <Text style={styles.openInvoiceNumber}>{balance.invoiceNumber}</Text>
-                  <Text style={styles.openInvoiceHelp}>{Number(balance.amountPaid) > 0 ? `Partially paid · ${formatPeso(balance.amountPaid)} paid` : 'Unpaid'}</Text>
+                  <Text style={styles.openInvoiceHelp}>{Number(balance.amountPaid) > 0 ? 'Partially paid' : 'Unpaid'}</Text>
+                  <Text style={styles.openInvoiceHelp}>Invoice {formatPeso(balance.totalAmount)} · Paid {formatPeso(balance.amountPaid)}</Text>
                 </View>
                 <View style={styles.openInvoiceBalance}>
                   <Text style={styles.openInvoiceHelp}>Remaining</Text>

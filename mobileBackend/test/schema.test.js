@@ -213,6 +213,19 @@ test('invoice round up is persisted and included in invoice balances', async () 
   assert.equal(balance.round_up_enabled, true);
 });
 
+test('grand total rounds a 20-cent fraction up without changing the invoice line price', async () => {
+  const f = await fixture();
+  await pool.query("UPDATE product_case_packs SET case_price=200.20 WHERE product_id=$1 AND pack_code='B'", [f.product]);
+  const id = await invoice(f);
+  const row = await one(`SELECT total_amount,subtotal,round_up_adjustment FROM invoice_summary WHERE id=$1`, [id]);
+  assert.equal(Number(row.subtotal), 200.2);
+  assert.equal(Number(row.round_up_adjustment), 0.8);
+  assert.equal(Number(row.total_amount), 201);
+  const order = (await loadAppData(pool)).orders.find(invoiceRow => invoiceRow.id === id);
+  assert.equal(order.items[0].casePrice, 200.2);
+  assert.equal(order.grandTotal, 201);
+});
+
 test('rounding migration does not reopen invoices already paid at their original total', async () => {
   const f = await fixture();
   await pool.query("UPDATE product_case_packs SET case_price=200.20 WHERE product_id=$1 AND pack_code='B'", [f.product]);
