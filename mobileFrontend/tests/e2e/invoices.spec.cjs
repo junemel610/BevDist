@@ -145,6 +145,42 @@ test('fully paid invoices complete only after delivery and completed details sta
   expect(snapshot.products.find(p => p.id === data.product.id).stockByCasePack.B.totalStock).toBe(19);
 });
 
+test('Balance page and invoices carry partial balances forward as one linked customer balance', async ({ page, request }) => {
+  const data = await business(request);
+  const first = await data.invoice();
+  await data.post(`/invoices/${first.id}/deliver`);
+  await data.post(`/customers/${data.customer.id}/payments`, { method: 'Cash', amountReceived: 40, requestKey: randomUUID() });
+
+  const second = await data.invoice();
+  await data.post(`/invoices/${second.id}/deliver`);
+  await data.post(`/customers/${data.customer.id}/payments`, { method: 'Cash', amountReceived: 25, requestKey: randomUUID() });
+  const third = await data.invoice();
+  const cancelled = await data.invoice();
+  await data.post(`/invoices/${cancelled.id}/cancel`, { reason: 'Balance page simulation' });
+
+  let snapshot = await data.snapshot();
+  const firstBalance = snapshot.balances.find(balance => balance.orderId === first.id);
+  const secondBalance = snapshot.balances.find(balance => balance.orderId === second.id);
+  const thirdOrder = snapshot.orders.find(order => order.id === third.id);
+  expect(firstBalance).toMatchObject({ remainingBalance: 0, status: 'transferred' });
+  expect(secondBalance).toMatchObject({ remainingBalance: 0, status: 'transferred' });
+  expect(thirdOrder).toMatchObject({ previousBalanceTotal: 135, grandTotal: 235, salesTotal: 100 });
+  expect(snapshot.balances.filter(balance => balance.customerId === data.customer.id && balance.remainingBalance > 0)).toHaveLength(1);
+
+  await signIn(page);
+  await openInvoice(page, data, third.id);
+  await expect(page.getByText('Previous remaining balance', { exact: true })).toBeVisible();
+  await expect(page.getByText('Grand total · includes balance', { exact: true })).toBeVisible();
+  await expect(page.getByText('₱235', { exact: true }).first()).toBeVisible();
+  await page.getByLabel('Close invoice details').click();
+
+  snapshot = await data.snapshot();
+  const cancelledNumber = snapshot.orders.find(order => order.id === cancelled.id).invoiceNumber;
+  await tab(page, 'Balance');
+  await page.getByRole('button', { name: /^Cancelled,/ }).click();
+  await expect(page.getByRole('button', { name: `View invoice ${cancelledNumber}` })).toBeVisible();
+});
+
 for (const [packId, packLabel, units] of [['B', 'Case', 1]]) {
   test('invoice accepts a half case at its direct product case price using the generic unit', async ({ page, request }) => {
     const data = await business(request, { name: 'Case Beverage', packs: [{ packId, casePrice: 120, totalStock: 2 }] });

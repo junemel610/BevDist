@@ -18,7 +18,8 @@ The suite contains **44 scenarios**, each run on desktop Chromium and Pixel 7 br
 | Payment entry points | From invoice details, invoice preview and Balances; starts at zero; modal close; method selection exposes checked state | `app`, `exports`, `payments-dashboard` |
 | Payment validation | Zero/negative/excess decimal precision rejected; confirmation can be cancelled; real Cash / GCash / Bank Transfer saves; oldest invoice first | `app`, `payments-dashboard` |
 | Customer credit | Excess excluded from applied sales, credit preserved, applied to a new invoice, names in credit list, search and no-match state | `app`, `payments-dashboard` |
-| Balances | Paid/cancelled/unpaid/overdue filters and selected indicators; grouped customer invoices, historical balances, search and clear | `payments-dashboard` |
+| Balances | Paid/cancelled/unpaid/overdue filters and selected indicators; cancelled invoice visibility; grouped customer invoices, historical balances, search and clear | `invoices`, `payments-dashboard` |
+| Invoice balance carry-forward | Partial payments roll into the next invoice, one outstanding customer balance remains, prior invoices are marked carried forward, and the combined total is shown in invoice details | `invoices` |
 | GCash | Separate GCash stack, persisted receipt/invoice visible, back navigation from credit stack | `app` |
 | Customer profiles | Create, required name, edit contact/address, cancel confirmation, persist updates, scroll through a virtualized customer list | `app`, `payments-dashboard` |
 | Product creation | Fixed generic Case unit per product; direct selling price and opening count; missing fields, duplicate name, invalid price/count, close without save | `inventory`, `product-entry` |
@@ -40,12 +41,12 @@ Spec names above omit `.spec.cjs`. Files and scenario counts:
 | `app.spec.cjs` | 6 |
 | `exports.spec.cjs` | 3 |
 | `inventory.spec.cjs` | 5 |
-| `invoices.spec.cjs` | 6 |
+| `invoices.spec.cjs` | 7 |
 | `payments-dashboard.spec.cjs` | 6 |
 | `product-entry.spec.cjs` | 8 |
 | `recovery.spec.cjs` | 6 |
 | `suppliers.spec.cjs` | 3 |
-| **Total** | **43** |
+| **Total** | **44** |
 
 ## What is real and what is injected
 

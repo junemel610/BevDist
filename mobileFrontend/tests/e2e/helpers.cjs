@@ -13,11 +13,11 @@ async function signIn(page) {
 async function tab(page, name) { await page.getByRole('tab', { name: new RegExp(name) }).click(); }
 async function createSupplierOrder(page) { await page.getByRole('button', { name: 'Create purchase', exact: true }).click(); }
 async function confirm(page, action, accept = true) {
-  const dialog = page.waitForEvent('dialog');
   const click = action();
-  const prompt = await dialog;
-  expect(prompt.type()).toBe('confirm');
-  await (accept ? prompt.accept() : prompt.dismiss());
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toBeVisible();
+  const buttons = dialog.getByRole('button');
+  await buttons.nth(accept ? 1 : 0).click();
   await click;
 }
 async function preparePage({ page }) {
@@ -48,12 +48,12 @@ async function scrollUntilVisible(page, locator) {
   }).toPass({ timeout: 15000, intervals: [100] });
 }
 async function rejectedSave(page, action, message) {
-  const waiting = page.waitForEvent('dialog', dialog => dialog.type() === 'alert');
   const confirmation = confirm(page, action);
-  const alert = await waiting;
-  expect(alert.message()).toMatch(message);
-  await alert.dismiss();
   await confirmation;
+  const alert = page.getByRole('alertdialog');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText(message);
+  await alert.getByRole('button', { name: 'Got it' }).click();
 }
 async function business(request, options = {}) {
   const headers = clientHeaders();
