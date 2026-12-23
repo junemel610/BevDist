@@ -105,8 +105,11 @@ export function salesTrends(orders, balances, paymentTransactions, today = new D
     const date = new Date(`${todayKey}T00:00:00.000Z`);
     date.setUTCDate(date.getUTCDate() - 6 + index);
     const key = date.toISOString().slice(0, 10);
+    const dateParts = new Intl.DateTimeFormat('en', { month: '2-digit', day: '2-digit', timeZone: 'UTC' }).formatToParts(date);
+    const month = dateParts.find(part => part.type === 'month').value;
+    const day = dateParts.find(part => part.type === 'day').value;
     return {
-      label: new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date),
+      label: `${month}/${day}`,
       date: key,
       value: cashByDate.get(key) || 0,
       casesSold: casesByDate.get(key) || 0,

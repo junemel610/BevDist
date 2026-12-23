@@ -110,7 +110,7 @@ test('weekly and monthly trends show cash applied and cases delivered using date
   );
   assert.equal(trends.daily.length, 7);
   assert.deepEqual(trends.daily.map(day => day.value), [0, 0, 0, 0, 0, 0, 200]);
-  assert.deepEqual(trends.daily.map(day => day.label), ['Oct 16', 'Oct 17', 'Oct 18', 'Oct 19', 'Oct 20', 'Oct 21', 'Oct 22']);
+  assert.deepEqual(trends.daily.map(day => day.label), ['10/16', '10/17', '10/18', '10/19', '10/20', '10/21', '10/22']);
   assert.equal(trends.daily.at(-1).casesSold, 2.5);
   assert.equal(trends.monthly.length, 6);
   assert.deepEqual(trends.monthly.map(month => month.label), ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct']);
