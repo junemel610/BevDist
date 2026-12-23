@@ -22,6 +22,6 @@ export function supplierOrderTotals(items, adjustments) {
 
 export const hasValidSupplierOrderItems = items => items.length > 0 && items.every(item => (
   typeof item.packId === 'string' && item.packId.length > 0
-    && Number.isFinite(item.quantity) && Number.isInteger(item.quantity * 2) && item.quantity > 0
+    && Number.isFinite(item.quantity) && (item.wholeCasesOnly ? Number.isInteger(item.quantity) : Number.isInteger(item.quantity * 2)) && item.quantity > 0
     && Number.isFinite(item.unitCost) && item.unitCost > 0
 ));

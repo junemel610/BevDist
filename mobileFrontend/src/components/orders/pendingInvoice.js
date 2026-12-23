@@ -13,7 +13,8 @@ export function updatePendingInvoice(products, order, balance, items) {
   }
   if (!items.length || items.some(item => {
     const product = products.find(candidate => candidate.id === item.productId);
-    return !product?.casePackIds.includes(item.packId) || !Number.isInteger(Number(item.quantity) * 2)
+    return !product?.casePackIds.includes(item.packId)
+      || (product.wholeCasesOnly ? !Number.isInteger(Number(item.quantity)) : !Number.isInteger(Number(item.quantity) * 2))
       || Number(item.quantity) <= 0 || !Number.isFinite(Number(item.casePrice)) || Number(item.casePrice) <= 0;
   })) {
     return { error: 'Add valid product quantities in half-case steps.' };

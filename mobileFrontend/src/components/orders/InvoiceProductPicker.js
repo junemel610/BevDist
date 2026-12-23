@@ -29,31 +29,32 @@ export function InvoiceProductPicker({ products, cart, editingOrder, getAvailabl
     const existing = editingOrder?.items.filter(item => item.productId === product.id && item.packId === pack?.id).reduce((sum, item) => sum + Number(item.quantity), 0) || 0;
     const available = pack ? getAvailableStock(product.id, pack.id) + existing : 0;
     const maximum = pack ? availableCases(available, pack) : 0;
-    const quantityError = key ? caseQuantityInputError(cart[key] ?? '', maximum) : '';
+    const step = product.wholeCasesOnly ? 1 : 0.5;
+    const quantityError = key ? caseQuantityInputError(cart[key] ?? '', maximum, product.wholeCasesOnly) : '';
     const price = pack?.casePrice;
     const priceMissing = price == null || Number(price) <= 0;
-    const unavailable = !configured || priceMissing || maximum < 0.5;
+    const unavailable = !configured || priceMissing || maximum < step;
     return (
       <View key={configured ? product.id : `catalog:${displayName}`} style={styles.productRow}>
         <View style={styles.productInfo}>
           <Text style={styles.productName}>{displayName}</Text>
-          {configured ? <Text style={styles.productMeta}>{priceMissing ? 'Selling price not set' : `${peso(price)} / case`} · {formatCaseQuantity(maximum)} available</Text>
+          {configured ? <Text style={styles.productMeta}>{priceMissing ? 'Selling price not set' : `${peso(price)} / case`} · {formatCaseQuantity(maximum)} available{product.wholeCasesOnly ? ' · whole cases only' : ''}</Text>
             : <Text style={styles.unavailableText}>Not in inventory yet. Add it to set its case price and opening stock.</Text>}
           {!!quantityError && <Text accessibilityRole="alert" style={styles.error}>{quantityError}</Text>}
         </View>
         {configured && !quantity && !priceMissing ? (
-          <Pressable onPress={() => onChangeQuantity(product.id, pack.id, 0.5)} disabled={unavailable} accessibilityRole="button" accessibilityLabel={`Add ${displayName} to invoice`} style={[styles.addButton, unavailable && styles.disabled]}>
+          <Pressable onPress={() => onChangeQuantity(product.id, pack.id, step)} disabled={unavailable || maximum < step} accessibilityRole="button" accessibilityLabel={`Add ${displayName} to invoice`} style={[styles.addButton, (unavailable || maximum < step) && styles.disabled]}>
             <MaterialIcons name="add" size={19} color={unavailable ? theme.colors.textLight : theme.colors.primary} accessible={false} />
-            <Text style={[styles.addButtonText, unavailable && styles.disabledText]}>{maximum < 0.5 ? 'Out of stock' : 'Add'}</Text>
+            <Text style={[styles.addButtonText, unavailable && styles.disabledText]}>{maximum < step ? 'Out of stock' : 'Add'}</Text>
           </Pressable>
         ) : configured && !priceMissing ? (
           <View style={styles.quantityControls}>
-            <Pressable onPress={() => onStepQuantity(product.id, pack.id, -0.5)} accessibilityRole="button" accessibilityLabel={`Remove half a case of ${displayName}`} style={styles.quantityButton}>
+            <Pressable onPress={() => onStepQuantity(product.id, pack.id, -step)} accessibilityRole="button" accessibilityLabel={`Remove ${product.wholeCasesOnly ? 'one case' : 'half a case'} of ${displayName}`} style={styles.quantityButton}>
               <MaterialIcons name="remove" size={18} color={theme.colors.primary} accessible={false} />
             </Pressable>
-            <TextInput value={String(cart[key] ?? '0')} onChangeText={value => onChangeQuantity(product.id, pack.id, value)} selectTextOnFocus keyboardType="decimal-pad" accessibilityLabel={`${displayName}, ${casePackDisplay(pack)}, quantity in cases`} style={[styles.quantityInput, quantityError && styles.quantityInputError]} />
-            <Pressable onPress={() => onStepQuantity(product.id, pack.id, 0.5)} disabled={quantity + 0.5 > maximum} accessibilityRole="button" accessibilityLabel={`Add half a case of ${displayName}`} style={[styles.quantityButton, quantity + 0.5 > maximum && styles.disabled]}>
-              <MaterialIcons name="add" size={18} color={quantity + 0.5 > maximum ? theme.colors.textLight : theme.colors.primary} accessible={false} />
+            <TextInput value={String(cart[key] ?? '0')} onChangeText={value => onChangeQuantity(product.id, pack.id, value)} selectTextOnFocus keyboardType={product.wholeCasesOnly ? 'number-pad' : 'decimal-pad'} accessibilityLabel={`${displayName}, ${casePackDisplay(pack)}, quantity in cases`} style={[styles.quantityInput, quantityError && styles.quantityInputError]} />
+            <Pressable onPress={() => onStepQuantity(product.id, pack.id, step)} disabled={quantity + step > maximum} accessibilityRole="button" accessibilityLabel={`Add ${product.wholeCasesOnly ? 'one case' : 'half a case'} of ${displayName}`} style={[styles.quantityButton, quantity + step > maximum && styles.disabled]}>
+              <MaterialIcons name="add" size={18} color={quantity + step > maximum ? theme.colors.textLight : theme.colors.primary} accessible={false} />
             </Pressable>
           </View>
         ) : <Pressable onPress={() => onSetupProduct?.({ name: displayName, supplier: supplierName, ...(configured ? { productId: product.id } : {}) })} accessibilityRole="button" accessibilityLabel={`${priceMissing && configured ? 'Set price and stock for' : 'Add'} ${displayName} ${configured ? 'in inventory' : 'to inventory'}`} style={styles.setupButton}>

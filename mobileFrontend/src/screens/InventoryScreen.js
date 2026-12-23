@@ -7,6 +7,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -58,6 +59,7 @@ export function InventoryScreen({ navigation, route }) {
   const [casePrices, setCasePrices] = useState({});
   const [supplierCosts, setSupplierCosts] = useState({});
   const [lowStockThreshold, setLowStockThreshold] = useState('15');
+  const [wholeCasesOnly, setWholeCasesOnly] = useState(false);
   const [stockReason, setStockReason] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -101,6 +103,7 @@ export function InventoryScreen({ navigation, route }) {
     setSupplierCosts({ B: product.supplierCosts?.B == null ? '' : String(product.supplierCosts.B) });
     setStockByCasePack({ B: String(stockForCasePack(product, 'B').totalStock) });
     setLowStockThreshold(String(stockForCasePack(product, 'B').lowStockThreshold ?? 15));
+    setWholeCasesOnly(Boolean(product.wholeCasesOnly));
     setError('');
   }, []);
 
@@ -124,6 +127,7 @@ export function InventoryScreen({ navigation, route }) {
     setSupplierCosts({});
     setStockByCasePack({});
     setLowStockThreshold('15');
+    setWholeCasesOnly(false);
     setError('');
   }, [savedSuppliers]);
 
@@ -159,6 +163,7 @@ export function InventoryScreen({ navigation, route }) {
         casePackIds: selectedCasePackIds,
         casePrices,
         supplierCosts,
+        wholeCasesOnly,
       });
       if (validationError) {
         setError(validationError);
@@ -169,7 +174,7 @@ export function InventoryScreen({ navigation, route }) {
         message: `${productName.trim()} from ${productSupplier}${supplierMode === 'new' ? ' (new supplier)' : ''} · ${selectedCasePackIds.map(id => `${casePackOptions.find(pack => pack.id === id)?.label || id}: ${formatCaseQuantity(stockByCasePack[id] || 0)} cases · low-stock warning at ${formatCaseQuantity(threshold)} cases · selling ${formatPeso(casePrices[id])}/case · supplier cost ${formatPeso(supplierCosts[id] || casePrices[id])}/case`).join(' · ')}.`,
         confirmLabel: 'Add product',
         onConfirm: async () => {
-          const product = await addProduct({ name: productName, supplier: productSupplier, supplierId: supplierMode === 'existing' ? selectedSupplierId : undefined, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), lowStockThreshold: String(threshold), stockReason });
+          const product = await addProduct({ name: productName, supplier: productSupplier, supplierId: supplierMode === 'existing' ? selectedSupplierId : undefined, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), lowStockThreshold: String(threshold), wholeCasesOnly, stockReason });
           if (!product) {
             setError('Could not add this product. Check the details and try again.');
             return;
@@ -185,7 +190,7 @@ export function InventoryScreen({ navigation, route }) {
       });
       return;
     }
-    if (!isValidInventoryUpdate(editingProduct, normalizedStock, selectedCasePackIds, casePrices)) {
+    if (!isValidInventoryUpdate({ ...editingProduct, wholeCasesOnly }, normalizedStock, selectedCasePackIds, casePrices)) {
       setError('Enter stock in half-case steps at least as high as reserved stock, and a price greater than ₱0.');
       return;
     }
@@ -198,7 +203,7 @@ export function InventoryScreen({ navigation, route }) {
       message: `${editingProduct.name}${productName.trim() !== editingProduct.name ? ` → ${productName.trim()}` : ''}: ${priceSummary}.`,
       confirmLabel: 'Save changes',
       onConfirm: async () => {
-        const updated = await updateProductInventory(editingProduct.id, { name: productName.trim(), stockStatusOverride: stockStatusOverride || null, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), lowStockThreshold: String(threshold), stockReason }, editingProduct);
+        const updated = await updateProductInventory(editingProduct.id, { name: productName.trim(), stockStatusOverride: stockStatusOverride || null, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), lowStockThreshold: String(threshold), wholeCasesOnly, stockReason }, editingProduct);
         if (!updated) {
           setError('Could not save these inventory values. Check them and try again.');
           return;
@@ -403,7 +408,7 @@ export function InventoryScreen({ navigation, route }) {
                         <TextInput
                           value={String(stockByCasePack[id] ?? '')}
                           onChangeText={value => { setStockByCasePack(current => ({ ...current, [id]: value })); setError(''); }}
-                          keyboardType="decimal-pad"
+                          keyboardType={wholeCasesOnly ? 'number-pad' : 'decimal-pad'}
                           placeholder="0"
                           placeholderTextColor={theme.colors.placeholder}
                           accessibilityLabel={`${casePackDisplay(pack)} quantity in cases`}
@@ -450,6 +455,13 @@ export function InventoryScreen({ navigation, route }) {
                         accessibilityLabel={`${casePackDisplay(pack)} low-stock threshold in cases`}
                         style={styles.fieldInput}
                       />
+                    </View>
+                    <View style={styles.wholeCasesRow}>
+                      <View style={styles.wholeCasesCopy}>
+                        <Text style={styles.fieldLabel}>Whole cases only</Text>
+                        <Text style={styles.helperText}>Disable half-case quantities for this product.</Text>
+                      </View>
+                      <Switch value={wholeCasesOnly} onValueChange={setWholeCasesOnly} accessibilityLabel="Whole cases only" trackColor={{ false: theme.colors.border, true: theme.colors.primary }} />
                     </View>
                     {addingProduct ? <Text style={styles.helperText}>Supplier cost starts at the selling price. You can change it separately.</Text> : null}
                   </View>
@@ -531,6 +543,7 @@ const InventoryCard = memo(function InventoryCard({ product, onEdit }) {
                 <Text style={styles.caseStockFactLabel}>Stock</Text>
                 <Text style={styles.caseStockSummaryValue}>{formatCaseQuantity(packAvailable)} available · {formatCaseQuantity(stock.reservedStock)} reserved · {formatCaseQuantity(stock.totalStock)} total</Text>
                 <Text style={styles.thresholdText}>Low-stock warning at {formatCaseQuantity(stock.lowStockThreshold ?? 15)} cases</Text>
+                {product.wholeCasesOnly ? <Text style={styles.thresholdText}>Whole cases only</Text> : null}
               </View>
               <View style={styles.casePriceFacts}>
                 <View style={styles.casePriceFact}>
@@ -618,6 +631,8 @@ const styles = StyleSheet.create({
   casePriceLabel: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   caseInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
   thresholdInputGroup: { gap: theme.spacing.xs, marginTop: theme.spacing.sm },
+  wholeCasesRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md, marginTop: theme.spacing.md, padding: theme.spacing.sm, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10 },
+  wholeCasesCopy: { flex: 1 },
   caseInputGroup: { flexGrow: 1, flexBasis: 145, gap: theme.spacing.xs },
   customCaseInputGroup: { gap: theme.spacing.xs },
   sectionDivider: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border, marginVertical: theme.spacing.sm },

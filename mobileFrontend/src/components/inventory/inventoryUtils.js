@@ -43,7 +43,8 @@ export function isValidInventoryUpdate(product, stockByCasePack, casePackIds, ca
   return validPacks && casePackIds.every(id => {
     const stock = stockByCasePack[id] || {};
     const current = stockForCasePack(product, id);
-    return Number.isFinite(Number(stock.totalStock)) && Number.isInteger(Number(stock.totalStock) * 2)
+    return Number.isFinite(Number(stock.totalStock))
+      && (product.wholeCasesOnly ? Number.isInteger(Number(stock.totalStock)) : Number.isInteger(Number(stock.totalStock) * 2))
       && Number(stock.totalStock) >= current.reservedStock;
   }) && (product.casePackIds || []).every(id => casePackIds.includes(id)
     || stockForCasePack(product, id).totalStock === 0);
@@ -63,7 +64,7 @@ export function createProductProfile(products, profile, makeId = () => `p${Date.
   const normalizedStock = Object.fromEntries(casePackIds.map(id => [id, {
     totalStock: Number(stockByCasePack[id]?.totalStock), reservedStock: 0,
   }]));
-  if (!isValidInventoryUpdate({ name, reservedStock: 0, casePackIds: [], casePackTypes: profile.casePackTypes }, normalizedStock, casePackIds, casePrices)) {
+  if (!isValidInventoryUpdate({ name, reservedStock: 0, wholeCasesOnly: Boolean(profile.wholeCasesOnly), casePackIds: [], casePackTypes: profile.casePackTypes }, normalizedStock, casePackIds, casePrices)) {
     return { product: null, error: 'Enter stock in half-case steps and a numeric selling price greater than ₱0 for each selected case type.' };
   }
   return {

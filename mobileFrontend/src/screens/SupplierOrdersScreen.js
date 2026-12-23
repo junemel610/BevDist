@@ -139,6 +139,7 @@ export function SupplierOrdersScreen() {
       rowKey: `edit:${item.id || index}:${item.productId}:${item.packId}`,
       productId: item.productId, productName: item.productName, packId: item.packId,
       packLabel: item.packLabel, quantity: String(item.quantity), unitCost: String(item.unitCost),
+      wholeCasesOnly: Boolean(products.find(product => product.id === item.productId)?.wholeCasesOnly),
     })));
     setNewProducts([]);
     setReturnedCases((record.returnedCases || []).map((item, index) => ({
@@ -183,7 +184,7 @@ export function SupplierOrdersScreen() {
 
   const addProduct = (product, pack) => {
     const savedCost = product.supplierCosts?.[pack.id] ?? pack.casePrice ?? '';
-    setItems(current => [...current, { rowKey: `${product.id}:${pack.id}`, productId: product.id, productName: product.name, packId: pack.id, packLabel: casePackDisplay(pack), quantity: '', unitCost: String(savedCost) }]);
+    setItems(current => [...current, { rowKey: `${product.id}:${pack.id}`, productId: product.id, productName: product.name, packId: pack.id, packLabel: casePackDisplay(pack), quantity: '', unitCost: String(savedCost), wholeCasesOnly: Boolean(product.wholeCasesOnly) }]);
     setPickerVisible(false);
     setError('');
   };
@@ -263,7 +264,7 @@ export function SupplierOrdersScreen() {
       unitCost: Number(item.unitCost) || 0,
     }));
     if (!hasValidSupplierOrderItems(orderItems)) {
-      setError('Enter a half-case quantity and purchase cost for every product line.');
+      setError('Enter a valid case quantity and purchase cost for every product line. Whole-case products do not accept half cases.');
       return;
     }
 
@@ -485,7 +486,7 @@ export function SupplierOrdersScreen() {
               <View style={styles.orderItemHeading}>
                 <View style={styles.itemNameBlock}>
                   <Text style={styles.itemName}>{item.productName}</Text>
-                  <Text style={styles.itemMeta}>{item.newProductKey ? `${item.packLabel} · new product; stock is added when saved` : `${item.packLabel} · current stock: ${formatCaseQuantity(stockForCasePack(products.find(product => product.id === item.productId), item.packId).totalStock)} cases`}</Text>
+                  <Text style={styles.itemMeta}>{item.newProductKey ? `${item.packLabel} · new product; stock is added when saved` : `${item.packLabel} · current stock: ${formatCaseQuantity(stockForCasePack(products.find(product => product.id === item.productId), item.packId).totalStock)} cases`}{item.wholeCasesOnly ? ' · whole cases only' : ''}</Text>
                 </View>
                 <Pressable onPress={() => removeItem(item.rowKey)} accessibilityRole="button" accessibilityLabel={`Remove ${item.productName} ${item.packLabel}`} style={styles.removeButton}>
                   <MaterialIcons name="delete-outline" size={21} color={theme.colors.danger} accessible={false} />
@@ -496,7 +497,7 @@ export function SupplierOrdersScreen() {
                   <TextInput
                     value={String(item.quantity)}
                     onChangeText={value => updateItem(item.rowKey, 'quantity', value)}
-                    keyboardType="decimal-pad"
+                    keyboardType={item.wholeCasesOnly ? 'number-pad' : 'decimal-pad'}
                     placeholder="0"
                     placeholderTextColor={theme.colors.placeholder}
                     accessibilityLabel={`${item.productName} quantity in cases`}

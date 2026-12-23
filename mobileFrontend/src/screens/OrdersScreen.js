@@ -648,7 +648,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
   const selectedProducts = products.filter(product => casePacksForProduct(product).some(pack => Number(cart[`${product.id}:${pack.id}`]) > 0));
   const invalidQuantity = products.some(product => casePacksForProduct(product).some(pack => {
     const reserved = editingOrder?.items.filter(item => item.productId === product.id && item.packId === pack.id).reduce((sum, item) => sum + item.quantity, 0) || 0;
-    return !!caseQuantityInputError(cart[`${product.id}:${pack.id}`] ?? '', getAvailableStock(product.id, pack.id) + reserved);
+    return !!caseQuantityInputError(cart[`${product.id}:${pack.id}`] ?? '', getAvailableStock(product.id, pack.id) + reserved, product.wholeCasesOnly);
   }));
   const normalizedNewCustomerName = newCustomer.name.trim().toLocaleLowerCase();
   const duplicateCustomer = isNewCustomer && normalizedNewCustomerName
@@ -848,7 +848,8 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
                   ), 0) || 0;
                   const available = getAvailableStock(product.id, pack.id) + existingQuantity;
                   const maxCases = availableCases(available, pack);
-                  const quantityError = caseQuantityInputError(cart[`${product.id}:${pack.id}`] ?? '', maxCases);
+                  const step = product.wholeCasesOnly ? 1 : 0.5;
+                  const quantityError = caseQuantityInputError(cart[`${product.id}:${pack.id}`] ?? '', maxCases, product.wholeCasesOnly);
                   return (
                     <View key={pack.id} style={styles.invoiceProductRow}>
                       <View style={styles.invoiceProductNameBlock}>
@@ -858,10 +859,10 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
                       </View>
                       <View style={[styles.quantityControls, styles.invoiceQtyColumn]}>
                         <Pressable
-                          onPress={() => onStepQuantity(product.id, pack.id, -0.5)}
+                          onPress={() => onStepQuantity(product.id, pack.id, -step)}
                           disabled={!quantity}
                           accessibilityRole="button"
-                          accessibilityLabel={`Remove half a ${casePackDisplay(pack)} case of ${product.name}`}
+                          accessibilityLabel={`Remove ${product.wholeCasesOnly ? 'one' : 'half a'} ${casePackDisplay(pack)} case of ${product.name}`}
                           style={[styles.invoiceQuantityButton, !quantity && styles.quantityButtonDisabled]}
                         >
                           <MaterialIcons name="remove" size={18} color={quantity ? theme.colors.primary : theme.colors.textLight} accessible={false} />
@@ -869,18 +870,18 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
                         <TextInput
                           value={String(cart[`${product.id}:${pack.id}`] ?? '0')}
                           onChangeText={value => onChangeQuantity(product.id, pack.id, value)}
-                          selectTextOnFocus keyboardType="decimal-pad"
+                          selectTextOnFocus keyboardType={product.wholeCasesOnly ? 'number-pad' : 'decimal-pad'}
                           accessibilityLabel={`${product.name}, ${casePackDisplay(pack)}, quantity in cases`}
                           style={[styles.invoiceQuantityEntry, quantityError && styles.quantityEntryError]}
                         />
                         <Pressable
-                          onPress={() => onStepQuantity(product.id, pack.id, 0.5)}
-                          disabled={quantity + 0.5 > maxCases}
+                          onPress={() => onStepQuantity(product.id, pack.id, step)}
+                          disabled={quantity + step > maxCases}
                           accessibilityRole="button"
-                          accessibilityLabel={`Add half a ${casePackDisplay(pack)} case of ${product.name}`}
-                          style={[styles.invoiceQuantityButton, quantity + 0.5 > maxCases && styles.quantityButtonDisabled]}
+                          accessibilityLabel={`Add ${product.wholeCasesOnly ? 'one' : 'half a'} ${casePackDisplay(pack)} case of ${product.name}`}
+                          style={[styles.invoiceQuantityButton, quantity + step > maxCases && styles.quantityButtonDisabled]}
                         >
-                          <MaterialIcons name="add" size={18} color={quantity + 0.5 <= maxCases ? theme.colors.primary : theme.colors.textLight} accessible={false} />
+                          <MaterialIcons name="add" size={18} color={quantity + step <= maxCases ? theme.colors.primary : theme.colors.textLight} accessible={false} />
                         </Pressable>
                       </View>
                       <Text style={[styles.invoiceLinePrice, styles.invoicePriceColumn]}>{formatPeso(quantity * pack.casePrice)}</Text>

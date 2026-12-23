@@ -29,14 +29,14 @@ export function casePacksForProduct(product) {
   }));
 }
 
-export function isValidCaseQuantity(quantity) {
+export function isValidCaseQuantity(quantity, wholeCasesOnly = false) {
   const value = Number(quantity);
-  return Number.isFinite(value) && value > 0 && Number.isInteger(value * 2);
+  return Number.isFinite(value) && value > 0 && (wholeCasesOnly ? Number.isInteger(value) : Number.isInteger(value * 2));
 }
 
 export function invoiceCaseItem(product, pack, caseQuantity) {
   const quantity = Number(caseQuantity);
-  if (!product || !pack || !isValidCaseQuantity(quantity)) return null;
+  if (!product || !pack || !isValidCaseQuantity(quantity, product.wholeCasesOnly)) return null;
   const casePrice = Number(pack.casePrice ?? product.casePrices?.[pack.id] ?? Number(product.unitPrice) * pack.unitsPerCase);
   if (!Number.isFinite(casePrice) || casePrice <= 0) return null;
   const stockQuantity = quantity;
@@ -61,9 +61,12 @@ export function caseAvailabilityLabel(availableStock) {
   return `${formatCaseQuantity(Math.floor(Math.max(0, availableStock) * 2) / 2)} cases available`;
 }
 
-export function caseQuantityInputError(value, maximum) {
+export function caseQuantityInputError(value, maximum, wholeCasesOnly = false) {
   if (String(value).trim() === '') return '';
-  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(String(value)) || !Number.isFinite(Number(value)) || !Number.isInteger(Number(value) * 2)) return 'Use half-case steps: 0.5, 1, 1.5…';
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(String(value)) || !Number.isFinite(Number(value))
+    || (wholeCasesOnly ? !Number.isInteger(Number(value)) : !Number.isInteger(Number(value) * 2))) {
+    return wholeCasesOnly ? 'Use whole cases for this product.' : 'Use half-case steps: 0.5, 1, 1.5…';
+  }
   if (Number(value) > maximum) return `Only ${formatCaseQuantity(maximum)} cases available.`;
   return '';
 }
