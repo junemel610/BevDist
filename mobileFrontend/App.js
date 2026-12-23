@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppProvider } from './src/context/AppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { DataSyncGate } from './src/components/DataSyncGate';
+import { AppDialogHost } from './src/components/ui/AppDialogHost';
 import theme from './src/styles/theme';
 
 export default function App() {
@@ -13,6 +14,7 @@ export default function App() {
       <NavigationContainer>
         <DataSyncGate><RootNavigator /></DataSyncGate>
       </NavigationContainer>
+      <AppDialogHost />
     </AppProvider>
   );
 }

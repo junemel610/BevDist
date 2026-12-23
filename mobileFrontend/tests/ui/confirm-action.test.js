@@ -1,7 +1,21 @@
 import { Alert, Platform } from 'react-native';
 import { confirmAction } from '../../src/utils/confirmAction';
 
-afterEach(() => { jest.restoreAllMocks(); delete globalThis.confirm; delete globalThis.alert; });
+let requests;
+const originalWindow = global.window;
+const originalCustomEvent = global.CustomEvent;
+beforeEach(() => {
+  requests = [];
+  global.CustomEvent = class MockCustomEvent {
+    constructor(type, options) { this.type = type; this.detail = options.detail; }
+  };
+  global.window = { dispatchEvent: event => { requests.push(event); return true; } };
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  global.window = originalWindow;
+  global.CustomEvent = originalCustomEvent;
+});
 
 test('native destructive actions run only when the confirmation button is chosen', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -22,23 +36,23 @@ test('native save failures display the safe API error', async () => {
   expect(alert).toHaveBeenLastCalledWith('Could not save', 'Stock changed. Refresh records.');
 });
 
-test('web cancellation and missing confirmation support never submit a change', () => {
+test('web cancellation never submits a change and uses the app dialog event', () => {
   jest.replaceProperty(Platform, 'OS', 'web');
   const onConfirm = jest.fn();
-  globalThis.confirm = jest.fn(() => false);
   confirmAction({ title: 'Save?', message: '', onConfirm });
-  delete globalThis.confirm;
-  confirmAction({ title: 'Save?', message: '', onConfirm });
+  const request = requests[0].detail;
+  expect(request.title).toBe('Save?');
+  request.resolve(false);
   expect(onConfirm).not.toHaveBeenCalled();
 });
 
-test('web confirmation runs once and reports rejected saves', async () => {
+test('web confirmation runs once and rejected saves use the app dialog event', async () => {
   jest.replaceProperty(Platform, 'OS', 'web');
-  globalThis.confirm = jest.fn(() => true);
-  globalThis.alert = jest.fn();
   const onConfirm = jest.fn().mockRejectedValue(new Error('Offline'));
   confirmAction({ title: 'Save?', message: '', onConfirm });
+  requests[0].detail.resolve(true);
+  await Promise.resolve();
   await Promise.resolve();
   expect(onConfirm).toHaveBeenCalledTimes(1);
-  expect(globalThis.alert).toHaveBeenCalledWith('Offline');
+  expect(requests[1].detail).toMatchObject({ type: 'alert', title: 'Could not save', message: 'Offline' });
 });
