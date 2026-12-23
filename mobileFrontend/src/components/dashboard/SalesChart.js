@@ -8,7 +8,8 @@ import { formatCaseQuantity } from '../orders/caseQuantity';
 
 export function SalesChart({ title, subtitle, data, variant = 'area', totalCaption = 'Period total' }) {
   const [showValues, setShowValues] = useState(false);
-  const { left, right, top, bottom, ceiling, slot, points } = chartGeometry(data.map(item => item.value));
+  const [plotWidth, setPlotWidth] = useState(360);
+  const { left, right, top, bottom, ceiling, slot, points } = chartGeometry(data.map(item => item.value), plotWidth);
   const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
   const area = points.length ? `${line} L ${points[points.length - 1].x} ${bottom} L ${points[0].x} ${bottom} Z` : '';
   const total = data.reduce((sum, item) => sum + item.value, 0);
@@ -21,8 +22,17 @@ export function SalesChart({ title, subtitle, data, variant = 'area', totalCapti
       <Text style={styles.total}>{formatPeso(total)}</Text>
       <Text style={styles.caption}>{totalCaption} · {formatCaseQuantity(totalCases)} cases sold</Text>
       {data.length ? (
-        <View accessible accessibilityRole="image" accessibilityLabel={`${title}. Cash total ${formatPeso(total)}. ${formatCaseQuantity(totalCases)} cases sold. Use Show values for each date.`}>
-          <Svg width="100%" height={204} viewBox="0 0 360 204">
+        <View
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={`${title}. Cash total ${formatPeso(total)}. ${formatCaseQuantity(totalCases)} cases sold. Use Show values for each date.`}
+          onLayout={({ nativeEvent }) => {
+            const nextWidth = Math.max(280, Math.round(nativeEvent.layout.width));
+            setPlotWidth(current => current === nextWidth ? current : nextWidth);
+          }}
+          style={styles.plot}
+        >
+          <Svg width={plotWidth} height={204} viewBox={`0 0 ${plotWidth} 204`}>
             {[0, 0.5, 1].map(ratio => {
               const y = bottom - ratio * (bottom - top);
               return (
@@ -65,6 +75,7 @@ export function SalesChart({ title, subtitle, data, variant = 'area', totalCapti
 }
 
 const styles = StyleSheet.create({
+  plot: { width: '100%' },
   card: { backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 16, padding: theme.spacing.lg },
   title: { fontSize: theme.fontSize.base, fontWeight: '600', color: theme.colors.text },
   subtitle: { fontSize: theme.fontSize.sm, color: theme.colors.textLight, marginTop: 4 },
