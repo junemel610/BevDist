@@ -21,7 +21,7 @@ import { hasValidSupplierOrderItems, supplierOrderTotals } from '../components/s
 import { casePackDisplay, casePackOptionsForProduct, casePacksForProduct } from '../components/orders/casePacks';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
 import { stockForCasePack } from '../components/inventory/inventoryUtils';
-import { confirmAction, showAppAlert } from '../utils/confirmAction';
+import { confirmAction } from '../utils/confirmAction';
 import { nextSupplierOrderNumber } from '../components/supplierOrders/orderNumberPreview';
 import { PaginationControls, PAGE_SIZE } from '../components/ui/PaginationControls';
 import { ProductPickerTrigger } from '../components/orders/ProductPickerTrigger';
@@ -75,7 +75,6 @@ export function SupplierOrdersScreen() {
   const [returnedCases, setReturnedCases] = useState([]);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [discardOrderVisible, setDiscardOrderVisible] = useState(false);
-  const [purchaseConfirmation, setPurchaseConfirmation] = useState(null);
   const [productSearch, setProductSearch] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -294,7 +293,7 @@ export function SupplierOrdersScreen() {
     const returnCredit = recordedReturns.filter(item => item.kind !== 'deposit').reduce((sum, item) => sum + item.quantity * item.creditPerUnit, 0);
     const deposits = recordedReturns.filter(item => item.kind === 'deposit').reduce((sum, item) => sum + item.quantity * item.creditPerUnit, 0);
     if (returnCredit > productCost + deposits) { setError('Return credits cannot exceed the product cost plus deposits.'); return; }
-    setPurchaseConfirmation({
+    confirmAction({
       title: editingRecord ? 'Save purchase changes?' : 'Save purchase?',
       message: `${supplier}: ${orderItems.length} ${orderItems.length === 1 ? 'product' : 'products'} · Net cost ${formatPeso(productCost + deposits - returnCredit)}.`,
       confirmLabel: editingRecord ? 'Save changes' : 'Save purchase',
@@ -559,29 +558,6 @@ export function SupplierOrdersScreen() {
                 <Text style={styles.saveLabel}>{editingRecord ? 'Save changes' : 'Save purchase'}</Text>
               </Pressable>
             </View>
-            {purchaseConfirmation ? <View style={styles.saveConfirmBackdrop}>
-              <View style={styles.saveConfirmDialog} accessibilityViewIsModal accessibilityRole="alertdialog" accessibilityLabel={purchaseConfirmation.title}>
-                <Text accessibilityRole="header" style={styles.saveConfirmTitle}>{purchaseConfirmation.title}</Text>
-                <Text style={styles.saveConfirmMessage}>{purchaseConfirmation.message}</Text>
-                <View style={styles.saveConfirmActions}>
-                  <Pressable onPress={() => setPurchaseConfirmation(null)} accessibilityRole="button" style={({ pressed }) => [styles.saveConfirmCancel, pressed && styles.pressed]}>
-                    <Text style={styles.saveConfirmCancelText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={async () => {
-                      const confirm = purchaseConfirmation;
-                      setPurchaseConfirmation(null);
-                      try { await confirm.onConfirm(); }
-                      catch (error) { showAppAlert('Could not save', error.response?.data?.error || error.message || 'Could not save. Please try again.'); }
-                    }}
-                    accessibilityRole="button"
-                    style={({ pressed }) => [styles.saveConfirmButton, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.saveConfirmButtonText}>{purchaseConfirmation.confirmLabel}</Text>
-                  </Pressable>
-                </View>
-              </View>
-            </View> : null}
             </View>
           </SafeAreaView>
         </Modal>
@@ -779,15 +755,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   content: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing['2xl'], gap: theme.spacing.md },
   createModal: { flex: 1, backgroundColor: theme.colors.background },
-  saveConfirmBackdrop: { ...StyleSheet.absoluteFillObject, zIndex: 20, alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg, backgroundColor: theme.colors.overlay },
-  saveConfirmDialog: { width: '100%', maxWidth: 440, padding: theme.spacing.lg, borderRadius: 16, backgroundColor: theme.colors.surface, elevation: 8 },
-  saveConfirmTitle: { color: theme.colors.text, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },
-  saveConfirmMessage: { color: theme.colors.textLight, fontSize: theme.fontSize.sm, lineHeight: 22, marginTop: theme.spacing.sm },
-  saveConfirmActions: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: theme.spacing.sm, marginTop: theme.spacing.lg },
-  saveConfirmCancel: { minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 9 },
-  saveConfirmCancelText: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
-  saveConfirmButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: theme.spacing.md, borderRadius: 9, backgroundColor: theme.colors.primary },
-  saveConfirmButtonText: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   createScroll: { flex: 1 },
   createContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, gap: theme.spacing.lg },
   createHeader: { minHeight: 116, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, backgroundColor: theme.colors.primary },
