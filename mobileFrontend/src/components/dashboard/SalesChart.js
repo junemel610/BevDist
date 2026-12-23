@@ -21,7 +21,7 @@ export function SalesChart({ title, subtitle, data, variant = 'area', totalCapti
       <Text style={styles.total}>{formatPeso(total)}</Text>
       <Text style={styles.caption}>{totalCaption} · {formatCaseQuantity(totalCases)} cases sold</Text>
       {data.length ? (
-        <View accessible accessibilityRole="image" accessibilityLabel={`${title}. Total ${formatPeso(total)}. Use Show values for every data point.`}>
+        <View accessible accessibilityRole="image" accessibilityLabel={`${title}. Cash total ${formatPeso(total)}. ${formatCaseQuantity(totalCases)} cases sold. Use Show values for each date.`}>
           <Svg width="100%" height={204} viewBox="0 0 360 204">
             {[0, 0.5, 1].map(ratio => {
               const y = bottom - ratio * (bottom - top);
