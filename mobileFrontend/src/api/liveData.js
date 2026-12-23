@@ -59,7 +59,7 @@ export function createLiveData(api, randomUUID) {
           packId, casePrice: Number(profile.casePrices[packId]),
           supplierCostPerCase: profile.supplierCosts?.[packId] == null || profile.supplierCosts[packId] === ''
             ? null : Number(profile.supplierCosts[packId]),
-          lowStockThreshold: original?.stockByCasePack?.[packId]?.lowStockThreshold ?? 15,
+          lowStockThreshold: Number(profile.lowStockThreshold ?? original?.stockByCasePack?.[packId]?.lowStockThreshold ?? 15),
           totalStock: Number(profile.stockByCasePack[packId].totalStock),
           expectedStock: original?.stockByCasePack?.[packId]?.totalStock ?? 0,
         })),

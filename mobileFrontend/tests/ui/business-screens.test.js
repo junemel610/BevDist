@@ -215,16 +215,17 @@ test('inventory card separates case stock, selling price, and supplier cost with
     supplier: 'Pepsi',
     casePrices: { B: 311 },
     supplierCosts: { B: 291 },
-    stockByCasePack: { B: { totalStock: 0, reservedStock: 0 } },
+    stockByCasePack: { B: { totalStock: 0, reservedStock: 0, lowStockThreshold: 3 } },
   };
   await render(<InventoryScreen />);
 
   expect(screen.getByText('Gatorade')).toBeOnTheScreen();
   expect(screen.getAllByText('Pepsi').length).toBeGreaterThan(0);
   expect(screen.getByText('Case')).toBeOnTheScreen();
-  expect(screen.getByLabelText(/Case\. Out of stock\. 0 available, 0 reserved, 0 total\. Selling price .*supplier cost/)).toBeOnTheScreen();
+  expect(screen.getByLabelText(/Case\. Out of stock\. 0 available, 0 reserved, 0 total\. Low-stock warning at 3 cases\. Selling price .*supplier cost/)).toBeOnTheScreen();
   expect(screen.getByText('Stock')).toBeOnTheScreen();
   expect(screen.getByText('0 available · 0 reserved · 0 total')).toBeOnTheScreen();
+  expect(screen.getByText('Low-stock warning at 3 cases')).toBeOnTheScreen();
   expect(screen.getByText('Selling price')).toBeOnTheScreen();
   expect(screen.getByText('₱311 / case')).toBeOnTheScreen();
   expect(screen.getByText('Supplier cost')).toBeOnTheScreen();

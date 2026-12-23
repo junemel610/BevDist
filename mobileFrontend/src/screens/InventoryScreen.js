@@ -57,6 +57,7 @@ export function InventoryScreen({ navigation, route }) {
   const [casePackIds, setCasePackIds] = useState([]);
   const [casePrices, setCasePrices] = useState({});
   const [supplierCosts, setSupplierCosts] = useState({});
+  const [lowStockThreshold, setLowStockThreshold] = useState('15');
   const [stockReason, setStockReason] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -99,6 +100,7 @@ export function InventoryScreen({ navigation, route }) {
     setCasePrices({ B: pack?.casePrice ? String(pack.casePrice) : '' });
     setSupplierCosts({ B: product.supplierCosts?.B == null ? '' : String(product.supplierCosts.B) });
     setStockByCasePack({ B: String(stockForCasePack(product, 'B').totalStock) });
+    setLowStockThreshold(String(stockForCasePack(product, 'B').lowStockThreshold ?? 15));
     setError('');
   }, []);
 
@@ -121,6 +123,7 @@ export function InventoryScreen({ navigation, route }) {
     setCasePrices({});
     setSupplierCosts({});
     setStockByCasePack({});
+    setLowStockThreshold('15');
     setError('');
   }, [savedSuppliers]);
 
@@ -139,6 +142,11 @@ export function InventoryScreen({ navigation, route }) {
 
   const saveProduct = () => {
     const normalizedStock = Object.fromEntries(selectedCasePackIds.map(id => [id, { totalStock: Number(stockByCasePack[id]) }]));
+    const threshold = Number(lowStockThreshold);
+    if (!lowStockThreshold.trim() || !Number.isFinite(threshold) || threshold < 0 || !Number.isInteger(threshold * 2)) {
+      setError('Enter a low-stock threshold of zero or more in half-case steps.');
+      return;
+    }
     if (addingProduct) {
       if (!stockReason.trim()) { setError('Enter a reason for this stock count.'); return; }
       if (supplierMode === 'new' && savedSuppliers.some(supplier => supplier.name.trim().toLocaleLowerCase() === productSupplier.toLocaleLowerCase())) {
@@ -158,10 +166,10 @@ export function InventoryScreen({ navigation, route }) {
       }
       confirmAction({
         title: 'Add product to inventory?',
-        message: `${productName.trim()} from ${productSupplier}${supplierMode === 'new' ? ' (new supplier)' : ''} · ${selectedCasePackIds.map(id => `${casePackOptions.find(pack => pack.id === id)?.label || id}: ${formatCaseQuantity(stockByCasePack[id] || 0)} cases · selling ${formatPeso(casePrices[id])}/case · supplier cost ${formatPeso(supplierCosts[id] || casePrices[id])}/case`).join(' · ')}.`,
+        message: `${productName.trim()} from ${productSupplier}${supplierMode === 'new' ? ' (new supplier)' : ''} · ${selectedCasePackIds.map(id => `${casePackOptions.find(pack => pack.id === id)?.label || id}: ${formatCaseQuantity(stockByCasePack[id] || 0)} cases · low-stock warning at ${formatCaseQuantity(threshold)} cases · selling ${formatPeso(casePrices[id])}/case · supplier cost ${formatPeso(supplierCosts[id] || casePrices[id])}/case`).join(' · ')}.`,
         confirmLabel: 'Add product',
         onConfirm: async () => {
-          const product = await addProduct({ name: productName, supplier: productSupplier, supplierId: supplierMode === 'existing' ? selectedSupplierId : undefined, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), stockReason });
+          const product = await addProduct({ name: productName, supplier: productSupplier, supplierId: supplierMode === 'existing' ? selectedSupplierId : undefined, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), lowStockThreshold: String(threshold), stockReason });
           if (!product) {
             setError('Could not add this product. Check the details and try again.');
             return;
@@ -184,13 +192,13 @@ export function InventoryScreen({ navigation, route }) {
     if (!productName.trim()) { setError('Enter a product name.'); return; }
     const stockCountChanged = selectedCasePackIds.some(id => Number(normalizedStock[id]?.totalStock) !== stockForCasePack(editingProduct, id).totalStock);
     if (stockCountChanged && !stockReason.trim()) { setError('Enter a reason for the stock count change.'); return; }
-    const priceSummary = selectedCasePackIds.map(id => `${id}: ${formatCaseQuantity(stockByCasePack[id] || 0)} cases · selling ${formatPeso(casePrices[id])}/case · supplier cost ${formatPeso(supplierCosts[id] || casePrices[id])}/case`).join(' · ');
+    const priceSummary = selectedCasePackIds.map(id => `${id}: ${formatCaseQuantity(stockByCasePack[id] || 0)} cases · low-stock warning at ${formatCaseQuantity(threshold)} cases · selling ${formatPeso(casePrices[id])}/case · supplier cost ${formatPeso(supplierCosts[id] || casePrices[id])}/case`).join(' · ');
     confirmAction({
       title: 'Save inventory changes?',
       message: `${editingProduct.name}${productName.trim() !== editingProduct.name ? ` → ${productName.trim()}` : ''}: ${priceSummary}.`,
       confirmLabel: 'Save changes',
       onConfirm: async () => {
-        const updated = await updateProductInventory(editingProduct.id, { name: productName.trim(), stockStatusOverride: stockStatusOverride || null, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), stockReason }, editingProduct);
+        const updated = await updateProductInventory(editingProduct.id, { name: productName.trim(), stockStatusOverride: stockStatusOverride || null, stockByCasePack: normalizedStock, casePackIds: selectedCasePackIds, casePrices, supplierCosts: Object.fromEntries(selectedCasePackIds.map(id => [id, supplierCosts[id] || casePrices[id]])), lowStockThreshold: String(threshold), stockReason }, editingProduct);
         if (!updated) {
           setError('Could not save these inventory values. Check them and try again.');
           return;
@@ -431,6 +439,18 @@ export function InventoryScreen({ navigation, route }) {
                         />
                       </View>
                     </View>
+                    <View style={styles.thresholdInputGroup}>
+                      <Text style={styles.caseInputLabel}>Low-stock warning at (cases)</Text>
+                      <TextInput
+                        value={lowStockThreshold}
+                        onChangeText={value => { setLowStockThreshold(value); setError(''); }}
+                        keyboardType="decimal-pad"
+                        placeholder="15"
+                        placeholderTextColor={theme.colors.placeholder}
+                        accessibilityLabel={`${casePackDisplay(pack)} low-stock threshold in cases`}
+                        style={styles.fieldInput}
+                      />
+                    </View>
                     {addingProduct ? <Text style={styles.helperText}>Supplier cost starts at the selling price. You can change it separately.</Text> : null}
                   </View>
                 );
@@ -499,7 +519,7 @@ const InventoryCard = memo(function InventoryCard({ product, onEdit }) {
           const packAvailable = stock.totalStock - stock.reservedStock;
           const packState = STATUS[casePackStockState(product, pack.id)];
           return (
-            <View key={pack.id} style={styles.caseStockSummary} accessible accessibilityLabel={`${casePackDisplay(pack)}. ${packState.label}. ${formatCaseQuantity(packAvailable)} available, ${formatCaseQuantity(stock.reservedStock)} reserved, ${formatCaseQuantity(stock.totalStock)} total. Selling price ${pack.casePrice == null ? 'not set' : `${formatPeso(pack.casePrice)} per case`}${product.supplierCosts?.[pack.id] == null ? '' : `; supplier cost ${formatPeso(product.supplierCosts[pack.id])} per case`}`}>
+            <View key={pack.id} style={styles.caseStockSummary} accessible accessibilityLabel={`${casePackDisplay(pack)}. ${packState.label}. ${formatCaseQuantity(packAvailable)} available, ${formatCaseQuantity(stock.reservedStock)} reserved, ${formatCaseQuantity(stock.totalStock)} total. Low-stock warning at ${formatCaseQuantity(stock.lowStockThreshold ?? 15)} cases. Selling price ${pack.casePrice == null ? 'not set' : `${formatPeso(pack.casePrice)} per case`}${product.supplierCosts?.[pack.id] == null ? '' : `; supplier cost ${formatPeso(product.supplierCosts[pack.id])} per case`}`}>
               <View style={styles.caseStockSummaryHeading}>
                 <Text style={styles.caseStockSummaryName}>{casePackDisplay(pack)}</Text>
                 <View style={[styles.caseTypeHealthBadge, { backgroundColor: packState.background }]}>
@@ -510,6 +530,7 @@ const InventoryCard = memo(function InventoryCard({ product, onEdit }) {
               <View style={styles.caseStockFacts}>
                 <Text style={styles.caseStockFactLabel}>Stock</Text>
                 <Text style={styles.caseStockSummaryValue}>{formatCaseQuantity(packAvailable)} available · {formatCaseQuantity(stock.reservedStock)} reserved · {formatCaseQuantity(stock.totalStock)} total</Text>
+                <Text style={styles.thresholdText}>Low-stock warning at {formatCaseQuantity(stock.lowStockThreshold ?? 15)} cases</Text>
               </View>
               <View style={styles.casePriceFacts}>
                 <View style={styles.casePriceFact}>
@@ -596,6 +617,7 @@ const styles = StyleSheet.create({
   casePriceRow: { gap: theme.spacing.xs, marginBottom: theme.spacing.md },
   casePriceLabel: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   caseInputRow: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm },
+  thresholdInputGroup: { gap: theme.spacing.xs, marginTop: theme.spacing.sm },
   caseInputGroup: { flexGrow: 1, flexBasis: 145, gap: theme.spacing.xs },
   customCaseInputGroup: { gap: theme.spacing.xs },
   sectionDivider: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border, marginVertical: theme.spacing.sm },
@@ -611,6 +633,7 @@ const styles = StyleSheet.create({
   caseStockFacts: { marginTop: theme.spacing.xs },
   caseStockFactLabel: { color: theme.colors.textLight, fontSize: theme.fontSize.xs },
   caseStockSummaryValue: { color: theme.colors.text, fontSize: theme.fontSize.sm, marginTop: 2 },
+  thresholdText: { color: theme.colors.warning, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.semibold, marginTop: theme.spacing.xs },
   casePriceFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.lg, marginTop: theme.spacing.sm, paddingTop: theme.spacing.sm, borderTopWidth: 1, borderTopColor: theme.colors.border },
   casePriceFact: { flexGrow: 1, flexBasis: 130 },
   caseStockSummaryPrice: { color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold, marginTop: 2 },

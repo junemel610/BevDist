@@ -59,6 +59,7 @@ test('purchase requires an explicit supplier selection before product picking', 
 
 test('inventory starts supplier cost at selling price and saves later edits independently', async () => {
   await stockForm();
+  await fill('Case low-stock threshold in cases', '8');
   await fireEvent.press(screen.getByRole('radio', { name: 'Select supplier Supplier One' }));
   const supplierCost = screen.getByLabelText('Case supplier cost per case in pesos');
   expect(supplierCost).toHaveDisplayValue('120');
@@ -66,7 +67,7 @@ test('inventory starts supplier cost at selling price and saves later edits inde
   await saveProduct();
   await confirm();
   expect(app.addProduct).toHaveBeenCalledWith(expect.objectContaining({
-    casePrices: { B: '120' }, supplierCosts: { B: '105' },
+    casePrices: { B: '120' }, supplierCosts: { B: '105' }, lowStockThreshold: '8',
   }));
 });
 
@@ -74,11 +75,12 @@ test('inventory editor saves a renamed product and manual status without requiri
   await render(<InventoryScreen />);
   await fireEvent.press(screen.getByRole('button', { name: 'Edit Cola inventory', exact: true }));
   await fill('Edit product name', 'Cola Zero');
+  await fill('Case low-stock threshold in cases', '6');
   await fireEvent.press(screen.getByRole('radio', { name: 'Low stock', exact: true }));
   await fireEvent.press(screen.getByRole('button', { name: 'Save changes', exact: true }));
   await confirm();
   expect(app.updateProductInventory).toHaveBeenCalledWith('product-1', expect.objectContaining({
-    name: 'Cola Zero', stockStatusOverride: 'low', stockByCasePack: { B: { totalStock: 10 } },
+    name: 'Cola Zero', stockStatusOverride: 'low', lowStockThreshold: '6', stockByCasePack: { B: { totalStock: 10 } },
   }), expect.objectContaining({ id: 'product-1', name: 'Cola' }));
 });
 
