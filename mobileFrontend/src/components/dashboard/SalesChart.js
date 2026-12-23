@@ -4,6 +4,7 @@ import Svg, { Line, Path, Rect, Circle, Text as SvgText } from 'react-native-svg
 import { MaterialIcons } from '@expo/vector-icons';
 import theme from '../../styles/theme';
 import { chartGeometry, formatPeso, formatAxis } from './chartGeometry';
+import { formatCaseQuantity } from '../orders/caseQuantity';
 
 export function SalesChart({ title, subtitle, data, variant = 'area', totalCaption = 'Period total' }) {
   const [showValues, setShowValues] = useState(false);
@@ -11,13 +12,14 @@ export function SalesChart({ title, subtitle, data, variant = 'area', totalCapti
   const line = points.map((point, index) => `${index ? 'L' : 'M'} ${point.x} ${point.y}`).join(' ');
   const area = points.length ? `${line} L ${points[points.length - 1].x} ${bottom} L ${points[0].x} ${bottom} Z` : '';
   const total = data.reduce((sum, item) => sum + item.value, 0);
+  const totalCases = data.reduce((sum, item) => sum + (Number(item.casesSold) || 0), 0);
 
   return (
     <View style={styles.card}>
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
       <Text style={styles.subtitle}>{subtitle}</Text>
       <Text style={styles.total}>{formatPeso(total)}</Text>
-      <Text style={styles.caption}>{totalCaption}</Text>
+      <Text style={styles.caption}>{totalCaption} · {formatCaseQuantity(totalCases)} cases sold</Text>
       {data.length ? (
         <View accessible accessibilityRole="image" accessibilityLabel={`${title}. Total ${formatPeso(total)}. Use Show values for every data point.`}>
           <Svg width="100%" height={204} viewBox="0 0 360 204">
@@ -52,7 +54,10 @@ export function SalesChart({ title, subtitle, data, variant = 'area', totalCapti
       {showValues && data.map(item => (
         <View key={item.label} style={styles.dataRow}>
           <Text style={styles.dataLabel}>{item.label}</Text>
-          <Text style={styles.dataValue}>{formatPeso(item.value)}</Text>
+          <View style={styles.dataValues}>
+            <Text style={styles.dataValue}>{formatPeso(item.value)}</Text>
+            <Text style={styles.dataCases}>{formatCaseQuantity(Number(item.casesSold) || 0)} cases</Text>
+          </View>
         </View>
       ))}
     </View>
@@ -70,6 +75,8 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: theme.colors.primarySoft },
   dataRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 10 },
   dataLabel: { color: theme.colors.textLight, fontSize: theme.fontSize.base },
+  dataValues: { alignItems: 'flex-end' },
   dataValue: { color: theme.colors.text, fontSize: theme.fontSize.base, fontWeight: '600' },
+  dataCases: { color: theme.colors.textLight, fontSize: theme.fontSize.xs, marginTop: 2 },
   empty: { color: theme.colors.textLight, paddingVertical: 32, fontSize: theme.fontSize.base },
 });

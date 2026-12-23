@@ -87,12 +87,12 @@ test('dashboard uses invoice totals and only linked, applied cash payments', () 
   });
 });
 
-test('cash trends use applied payments, skip cancelled and non-cash invoices, and fill missing dates', () => {
+test('weekly and monthly trends show cash applied and cases delivered using date labels', () => {
   const trends = salesTrends(
     [
-      { id: 'cash', status: 'pending' },
+      { id: 'cash', status: 'pending', deliveredDate: '2026-10-22', items: [{ quantity: 2 }, { quantity: 0.5 }] },
       { id: 'gcash', status: 'pending' },
-      { id: 'cancelled', status: 'cancelled' },
+      { id: 'cancelled', status: 'cancelled', deliveredDate: '2026-10-22', items: [{ quantity: 9 }] },
     ],
     [
       { id: 'cash-balance', orderId: 'cash' },
@@ -110,10 +110,13 @@ test('cash trends use applied payments, skip cancelled and non-cash invoices, an
   );
   assert.equal(trends.daily.length, 7);
   assert.deepEqual(trends.daily.map(day => day.value), [0, 0, 0, 0, 0, 0, 200]);
+  assert.deepEqual(trends.daily.map(day => day.label), ['Oct 16', 'Oct 17', 'Oct 18', 'Oct 19', 'Oct 20', 'Oct 21', 'Oct 22']);
+  assert.equal(trends.daily.at(-1).casesSold, 2.5);
   assert.equal(trends.monthly.length, 6);
   assert.deepEqual(trends.monthly.map(month => month.label), ['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct']);
   assert.equal(trends.monthly[1].value, 100);
   assert.equal(trends.monthly[5].value, 200);
+  assert.equal(trends.monthly[5].casesSold, 2.5);
 });
 
 test('older and newer customer invoices remain separate in sales and outstanding totals', () => {

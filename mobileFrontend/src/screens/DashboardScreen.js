@@ -106,10 +106,10 @@ export function DashboardScreen({ navigation }) {
 
           <View style={styles.grid}>
             <View style={{ width: chartWidth }}>
-              <SalesChart title="Weekly cash sales" subtitle="Daily cash totals · last 7 days" totalCaption="7-day total" data={trends.daily} />
+              <SalesChart title="Weekly sales" subtitle="Cash applied and cases delivered · last 7 days" totalCaption="7-day cash total" data={trends.daily} />
             </View>
             <View style={{ width: chartWidth }}>
-              <SalesChart title="Monthly cash sales" subtitle="Monthly totals · last 6 months" totalCaption="6-month total" data={trends.monthly} variant="bar" />
+              <SalesChart title="Monthly sales" subtitle="Cash applied and cases delivered · last 6 months" totalCaption="6-month cash total" data={trends.monthly} variant="bar" />
             </View>
           </View>
           <DashboardActivity orders={orders} balances={balances} wide={wide} onNavigate={navigateTo} />

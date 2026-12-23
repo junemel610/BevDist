@@ -84,6 +84,7 @@ export function salesTrends(orders, balances, paymentTransactions, today = new D
   const ordersById = new Map(orders.map(order => [order.id, order]));
   const balancesById = new Map(balances.map(balance => [balance.id, balance]));
   const cashByDate = new Map();
+  const casesByDate = new Map();
   paymentTransactions.forEach(payment => {
     const order = ordersById.get(payment.orderId);
     const balance = balancesById.get(payment.balanceId);
@@ -93,11 +94,23 @@ export function salesTrends(orders, balances, paymentTransactions, today = new D
     cashByDate.set(payment.date, (cashByDate.get(payment.date) || 0) + amount);
   });
 
+  for (const order of orders) {
+    const date = order.deliveredDate;
+    if (!date || order.status === 'cancelled' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+    const cases = (order.items || []).reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0), 0);
+    casesByDate.set(date, (casesByDate.get(date) || 0) + cases);
+  }
+
   const daily = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(`${todayKey}T00:00:00.000Z`);
     date.setUTCDate(date.getUTCDate() - 6 + index);
     const key = date.toISOString().slice(0, 10);
-    return { label: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' }).format(date), value: cashByDate.get(key) || 0 };
+    return {
+      label: new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date),
+      date: key,
+      value: cashByDate.get(key) || 0,
+      casesSold: casesByDate.get(key) || 0,
+    };
   });
   const monthKeys = Array.from({ length: 6 }, (_, index) => {
     const month = new Date(Date.UTC(todayDate.getUTCFullYear(), todayDate.getUTCMonth() - 5 + index, 1));
@@ -106,6 +119,7 @@ export function salesTrends(orders, balances, paymentTransactions, today = new D
   const monthly = monthKeys.map(month => ({
     label: month.label,
     value: [...cashByDate].reduce((sum, [date, amount]) => sum + (date.startsWith(month.key) ? amount : 0), 0),
+    casesSold: [...casesByDate].reduce((sum, [date, quantity]) => sum + (date.startsWith(month.key) ? quantity : 0), 0),
   }));
   return { daily, monthly };
 }
