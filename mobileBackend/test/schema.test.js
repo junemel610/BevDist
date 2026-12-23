@@ -111,11 +111,13 @@ test('migrations are repeatable and seed the saved product directory with curren
   ]);
 });
 
-test('invoice numbers use a Manila monthly sequence that starts at one and resets each month', async () => {
-  assert.equal((await one("SELECT next_monthly_invoice_number('2026-10-01 00:00:00+08'::timestamptz) AS number")).number, 'INV-102026-00000001');
-  assert.equal((await one("SELECT next_monthly_invoice_number('2026-10-02 00:00:00+08'::timestamptz) AS number")).number, 'INV-102026-00000002');
-  assert.equal((await one("SELECT next_monthly_invoice_number('2026-11-01 00:00:00+08'::timestamptz) AS number")).number, 'INV-112026-00000001');
-  assert.equal((await one("SELECT next_monthly_invoice_number('2026-11-02 00:00:00+08'::timestamptz) AS number")).number, 'INV-112026-00000002');
+test('invoice numbers use a four-digit Manila daily sequence and reset each day', async () => {
+  assert.equal((await one("SELECT next_daily_invoice_number('2026-10-01 00:00:00+08'::timestamptz) AS number")).number, 'INV-20261001-0001');
+  assert.equal((await one("SELECT next_daily_invoice_number('2026-10-01 23:59:59+08'::timestamptz) AS number")).number, 'INV-20261001-0002');
+  assert.equal((await one("SELECT next_daily_invoice_number('2026-10-02 00:00:00+08'::timestamptz) AS number")).number, 'INV-20261002-0001');
+  assert.equal((await one("SELECT next_daily_invoice_number('2026-11-01 00:00:00+08'::timestamptz) AS number")).number, 'INV-20261101-0001');
+  await pool.query("INSERT INTO invoice_daily_number_counters(business_date,last_number) VALUES ('2026-11-02',9999)");
+  await assert.rejects(one("SELECT next_daily_invoice_number('2026-11-02 23:00:00+08'::timestamptz) AS number"), /Daily invoice number limit reached/);
 });
 
 test('supplier order numbers use an independent Manila monthly sequence', async () => {
@@ -125,12 +127,13 @@ test('supplier order numbers use an independent Manila monthly sequence', async 
   assert.equal((await one("SELECT next_monthly_supplier_order_number('2026-11-02 00:00:00+08'::timestamptz) AS number")).number, 'ORD-112026-00000002');
 });
 
-test('new invoices receive the monthly number format from the database', async () => {
+test('new invoices receive the daily four-digit number format from the database', async () => {
   const f = await fixture(1);
   const id = await invoice(f);
   const row = await one('SELECT invoice_number FROM invoices WHERE id=$1', [id]);
-  const period = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Manila', month: '2-digit', year: 'numeric' }).format(new Date()).replace('/', '');
-  assert.match(row.invoice_number, new RegExp(`^INV-${period}-[0-9]{8}$`));
+  const parts = new Intl.DateTimeFormat('en', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const dayKey = `${parts.find(part => part.type === 'year').value}${parts.find(part => part.type === 'month').value}${parts.find(part => part.type === 'day').value}`;
+  assert.match(row.invoice_number, new RegExp(`^INV-${dayKey}-[0-9]{4}$`));
 });
 
 test('delivery, partial payment, refunds, credit, and frontend DTO reconcile', async () => {

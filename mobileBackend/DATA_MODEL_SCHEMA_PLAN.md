@@ -93,7 +93,7 @@ Store event times as `timestamptz`; derive daily report dates explicitly using `
 
 ## Integrity and workflow rules
 
-- Invoice numbers use `INV-MMYYYY-NNNNNNNN`, with a database counter per Manila month. The counter is concurrency-safe; cancelled invoices retain their number, and the next month begins at `00000001`.
+- Invoice numbers use `INV-YYYYMMDD-NNNN`, with a concurrency-safe database counter per Manila business day. Cancelled invoices retain their number, and the next day begins at `0001`; existing issued numbers remain unchanged.
 - Create invoice, line snapshots, reservations, returns and any available-credit application in one transaction.
 - Retain existing line prices when editing a pending invoice; new product/pack lines use catalog prices. Client-supplied totals/prices are ignored.
 - Reject negative invoice totals and edits that reduce the invoice below settlements already applied.
