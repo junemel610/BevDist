@@ -48,8 +48,10 @@ async function receiveSupplierOrder(pool, input, actorId) {
     if (!order) throw new HttpError(404, 'Supplier is missing or archived');
     for (const item of receiptItems.sort((a, b) => `${a.productId}/${a.packId}`.localeCompare(`${b.productId}/${b.packId}`))) {
       // Hold catalog rows until the write commits so archiving cannot race stock changes.
-      await client.query('SELECT id FROM products WHERE id=$1 FOR SHARE', [item.productId]);
-      await client.query('SELECT pack_code FROM product_case_packs WHERE product_id=$1 AND pack_code=$2 FOR UPDATE', [item.productId, item.packId]);
+      const product = (await client.query(`SELECT p.name,p.whole_cases_only FROM products p
+        JOIN product_case_packs pc ON pc.product_id=p.id AND pc.pack_code=$2 AND pc.is_active
+        WHERE p.id=$1 AND p.is_active FOR UPDATE OF p,pc`, [item.productId, item.packId])).rows[0];
+      if (product?.whole_cases_only && !Number.isInteger(Number(item.quantity))) throw new HttpError(400, `${product.name} must be ordered in whole cases.`);
       const result = await client.query(`INSERT INTO supplier_order_items
         (supplier_order_id,product_id,pack_code,product_name_snapshot,pack_label_snapshot,units_per_case_snapshot,quantity_cases,cost_per_case_snapshot)
         SELECT $1,p.id,pc.pack_code,p.name,ct.label,ct.units_per_case,$4,$5 FROM products p
@@ -100,11 +102,12 @@ async function editSupplierOrder(pool, id, input, actorId) {
 
     const createdItems = [];
     for (const item of items) {
-      const product = (await client.query(`SELECT p.id,p.name,p.supplier_id,ct.label,ct.units_per_case
+      const product = (await client.query(`SELECT p.id,p.name,p.supplier_id,p.whole_cases_only,ct.label,ct.units_per_case
         FROM products p JOIN product_case_packs pc ON pc.product_id=p.id AND pc.pack_code=$2 AND pc.is_active
         JOIN case_pack_types ct ON ct.code=pc.pack_code AND ct.is_active
         WHERE p.id=$1 AND p.is_active FOR SHARE OF p,pc`, [item.productId, item.packId])).rows[0];
       if (!product || product.supplier_id !== supplier.id) throw new HttpError(400, 'Every product must belong to the selected supplier.');
+      if (product.whole_cases_only && !Number.isInteger(Number(item.quantity))) throw new HttpError(400, `${product.name} must be ordered in whole cases.`);
       const inserted = await client.query(`INSERT INTO supplier_order_items
         (supplier_order_id,product_id,pack_code,product_name_snapshot,pack_label_snapshot,units_per_case_snapshot,quantity_cases,cost_per_case_snapshot)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,

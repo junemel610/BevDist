@@ -68,6 +68,7 @@ async function loadAppData(pool) {
       suppliers: await rows('SELECT id,name,contact,address FROM suppliers WHERE is_active ORDER BY name,id'),
       products: products.map(row => ({
         id: row.id, name: row.name, supplierId: row.supplier_id, supplier: row.supplier,
+        wholeCasesOnly: row.whole_cases_only,
         stockStatusOverride: row.stock_status_override,
         casePackIds: (packs[row.id] || []).map(pack => pack.pack_code),
         casePacks: (packs[row.id] || []).map(pack => ({

@@ -59,6 +59,7 @@ const profile = body => body && text(body.name)
   && [body.contact, body.address].every(value => value == null || (typeof value === 'string' && value.length <= 500));
 const profileBody = validate(req => profile(req.body), 'Provide a name and valid contact details');
 const productBody = validate(req => req.body && text(req.body.name) && (uuid(req.body.supplierId) || (!req.body.supplierId && text(req.body.supplierName)))
+  && (req.body.wholeCasesOnly == null || typeof req.body.wholeCasesOnly === 'boolean')
   && (req.body.stockStatusOverride == null || ['healthy', 'low', 'out'].includes(req.body.stockStatusOverride))
   && list(req.body.packs, p => p && p.packId === 'B' && amount(p.casePrice) && Number(p.casePrice) > 0
     && (p.supplierCostPerCase == null || (amount(p.supplierCostPerCase) && Number(p.supplierCostPerCase) > 0))

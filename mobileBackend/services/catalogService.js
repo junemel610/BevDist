@@ -35,7 +35,7 @@ async function lockProduct(client, id) {
   await client.query('SELECT pack_code FROM product_case_packs WHERE product_id=$1 ORDER BY pack_code FOR UPDATE', [id]);
 }
 
-async function saveProduct(pool, id, { name, supplierId, supplierName, packs, stockReason = '', stockStatusOverride = null }, actorId) {
+async function saveProduct(pool, id, { name, supplierId, supplierName, packs, stockReason = '', stockStatusOverride = null, wholeCasesOnly = false }, actorId) {
   return transaction(pool, async client => {
     if (!Array.isArray(packs) || packs.length !== 1 || packs[0].packId !== 'B') {
       throw new HttpError(400, 'Products use one generic case unit.');
@@ -54,12 +54,15 @@ async function saveProduct(pool, id, { name, supplierId, supplierName, packs, st
       const removed = await client.query(`SELECT pack_code FROM inventory_stock WHERE product_id=$1
         AND is_active AND NOT (pack_code=ANY($2::text[])) AND (total_stock_cases<>0 OR reserved_stock_cases<>0)`, [id, packs.map(p => p.packId)]);
       if (removed.rowCount) throw new HttpError(409, 'Case types with stock or reservations cannot be removed');
-      await client.query('UPDATE products SET name=$2,supplier_id=$3,stock_status_override=$4 WHERE id=$1', [id, name.trim(), supplierId, stockStatusOverride]);
+      await client.query('UPDATE products SET name=$2,supplier_id=$3,stock_status_override=$4,whole_cases_only=$5 WHERE id=$1', [id, name.trim(), supplierId, stockStatusOverride, wholeCasesOnly]);
       await client.query('UPDATE product_case_packs SET is_active=false WHERE product_id=$1', [id]);
     } else {
-      id = (await client.query('INSERT INTO products(name,supplier_id) VALUES ($1,$2) RETURNING id', [name.trim(), supplierId])).rows[0].id;
+      id = (await client.query('INSERT INTO products(name,supplier_id,whole_cases_only) VALUES ($1,$2,$3) RETURNING id', [name.trim(), supplierId, wholeCasesOnly])).rows[0].id;
     }
     for (const pack of [...packs].sort((a, b) => a.packId.localeCompare(b.packId))) {
+      if (wholeCasesOnly && pack.totalStock != null && !Number.isInteger(Number(pack.totalStock))) {
+        throw new HttpError(400, 'Whole-case-only products need whole-case stock counts.');
+      }
       const result = await client.query(`INSERT INTO product_case_packs(product_id,pack_code,case_price,supplier_cost_per_case,low_stock_threshold_cases)
         SELECT $1,code,$3,$4,$5 FROM case_pack_types WHERE code=$2 AND is_active
         ON CONFLICT (product_id,pack_code) DO UPDATE SET case_price=EXCLUDED.case_price,
@@ -105,8 +108,10 @@ async function adjustStock(pool, productId, input, actorId) {
       return { id: old.id };
     }
     if (packId !== 'B') throw new HttpError(400, 'Stock uses the generic case unit.');
-    const pack = await client.query('SELECT 1 FROM product_case_packs WHERE product_id=$1 AND pack_code=$2 AND is_active', [productId, packId]);
+    const pack = await client.query(`SELECT p.whole_cases_only FROM product_case_packs pc JOIN products p ON p.id=pc.product_id
+      WHERE pc.product_id=$1 AND pc.pack_code=$2 AND pc.is_active`, [productId, packId]);
     if (!pack.rowCount) throw new HttpError(404, 'Product case type not found');
+    if (pack.rows[0].whole_cases_only && !Number.isInteger(Number(quantityDelta))) throw new HttpError(400, 'Whole-case-only products need whole-case stock adjustments.');
     const result = await client.query(`INSERT INTO inventory_movements(product_id,pack_code,kind,quantity_delta,request_key,reason,created_by)
       VALUES ($1,$2,'ADJUSTMENT',$3,$4,$5,$6) RETURNING id`, [productId, packId, quantityDelta, requestKey, reason.trim(), actorId]);
     return result.rows[0];

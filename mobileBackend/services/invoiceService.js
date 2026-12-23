@@ -15,8 +15,12 @@ async function addInvoiceLines(client, invoiceId, items, containerReturns, retai
     }
     // Hold catalog rows until the write commits so archiving cannot race stock changes.
     await client.query('SELECT id FROM products WHERE id=$1 FOR SHARE', [item.productId]);
-    const pack = (await client.query('SELECT case_price FROM product_case_packs WHERE product_id=$1 AND pack_code=$2 FOR UPDATE', [item.productId, item.packId])).rows[0];
+    const pack = (await client.query(`SELECT pc.case_price,p.whole_cases_only FROM product_case_packs pc
+      JOIN products p ON p.id=pc.product_id WHERE pc.product_id=$1 AND pc.pack_code=$2 FOR UPDATE OF pc,p`, [item.productId, item.packId])).rows[0];
     if (!pack) throw new HttpError(404, 'Product case type is missing or archived');
+    if (pack.whole_cases_only && !Number.isInteger(Number(item.quantity))) {
+      throw new HttpError(400, 'This product must be invoiced in whole cases.');
+    }
     const casePrice = retainedPrices[`${item.productId}:${item.packId}`] ?? pack.case_price;
     if (casePrice == null || Number(casePrice) <= 0) throw new HttpError(409, 'Set a selling price for this product before invoicing');
     const result = await client.query(`INSERT INTO invoice_items
