@@ -145,11 +145,11 @@ test('new invoice adds the selected customer’s dispatched balance as one previ
   await invoiceScreen({ openCreateInvoiceToken: 1 });
   await userEvent.press(screen.getByRole('button', { name: 'Browse saved addresses, paginated list' }));
   await userEvent.press(screen.getAllByText('Ana Store').at(-1));
-  expect(screen.getByText('Previous balance included')).toBeOnTheScreen();
-  expect(screen.getByText('Previous balance')).toBeOnTheScreen();
-  expect(screen.getByText('1 dispatched invoice · ₱150 will be carried into this invoice. The earlier invoices stay in history.')).toBeOnTheScreen();
+  expect(screen.getByText('Previous remaining balance included')).toBeOnTheScreen();
+  expect(screen.getByText('Previous remaining balance')).toBeOnTheScreen();
+  expect(screen.getByText("1 dispatched invoice · ₱150 is added to this invoice's grand total. The earlier invoices stay in history.")).toBeOnTheScreen();
+  expect(screen.getByText('Grand total · includes balance')).toBeOnTheScreen();
   expect(screen.getAllByText('₱150').length).toBeGreaterThan(0);
-  expect(screen.getByText('Grand total')).toBeOnTheScreen();
 });
 
 test('completed invoice shows delivery and hides payment and edit actions', async () => {
@@ -250,6 +250,16 @@ test('balance records hide due dates and open the selected invoice', async () =>
     screen: 'InvoicesMain',
     params: { openInvoiceId: 'invoice-1' },
   });
+});
+
+test('cancelled invoices appear in the Balance page cancelled filter', async () => {
+  app.orders[0] = { ...app.orders[0], status: 'cancelled' };
+  app.balances[0] = { ...app.balances[0], status: 'unpaid', remainingBalance: 0 };
+  await render(<BalancesScreen navigation={navigation} />);
+  await userEvent.press(screen.getByRole('button', { name: 'Cancelled, 1 balance' }));
+  expect(screen.getByText('Ana Store')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'View invoice INV-001' })).toBeOnTheScreen();
+  expect(screen.getAllByText('Cancelled').length).toBeGreaterThan(0);
 });
 
 test('customer credits are searchable and balances link to the full list', async () => {

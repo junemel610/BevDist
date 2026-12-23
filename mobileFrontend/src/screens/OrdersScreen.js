@@ -29,7 +29,7 @@ import { invoiceSummary } from '../components/dashboard/salesSummary';
 import { availableCases, casePackDisplay, casePacksForProduct, invoiceCaseItem, caseQuantityInputError } from '../components/orders/casePacks';
 import { groupOpenCustomerBalances } from '../components/balances/customerAccounts';
 import theme from '../styles/theme';
-import { confirmAction } from '../utils/confirmAction';
+import { confirmAction, showAppAlert } from '../utils/confirmAction';
 import { exportInvoiceExcel, exportInvoicePdf } from '../components/orders/invoiceExport';
 import { nextInvoiceNumber } from '../components/orders/invoiceNumberPreview';
 import { INVOICE_BUSINESS, formatInvoiceDate } from '../components/orders/invoiceIdentity';
@@ -328,12 +328,12 @@ export function OrdersScreen({ navigation, route }) {
         onMarkDelivered={() => {
           if (!detailOrder) return;
           confirmAction({
-            title: 'Mark invoice as dispatched?',
-            message: `${detailOrder.invoiceNumber} for ${detailOrder.customer.name}. It will be completed once it is fully paid.`,
+            title: 'Dispatch invoice?',
+            message: `Dispatch ${detailOrder.invoiceNumber} for ${detailOrder.customer.name}? This confirms the order has left the store. You can still edit it afterward and record payment.`,
             confirmLabel: 'Dispatch invoice',
             onConfirm: async () => {
               if (await updateOrderStatus(detailOrder.id, 'completed')) setDetailOrder(null);
-              else Alert.alert('Could not dispatch invoice', 'This invoice may already be dispatched or cancelled.');
+              else showAppAlert('Could not dispatch invoice', 'This invoice may already be dispatched or cancelled.');
             },
           });
         }}
@@ -346,7 +346,7 @@ export function OrdersScreen({ navigation, route }) {
             destructive: true,
             onConfirm: async () => {
               if (await updateOrderStatus(detailOrder.id, 'cancelled')) setDetailOrder(null);
-              else Alert.alert('Could not cancel', 'Delivered or completed invoices cannot be cancelled here.');
+              else showAppAlert('Could not cancel', 'Delivered or completed invoices cannot be cancelled here.');
             },
           });
         }}
@@ -499,7 +499,7 @@ function InvoiceSaveConfirmation({ confirmation, onClose, onConfirm }) {
           <Text style={styles.confirmationCustomer}>{confirmation.customerName}</Text>
           <Text style={styles.confirmationLines}>{confirmation.productLineCount} {confirmation.productLineCount === 1 ? 'product line' : 'product lines'}</Text>
           <View style={styles.confirmationTotal}>
-            <Text style={styles.confirmationTotalLabel}>Grand total</Text>
+            <Text style={styles.confirmationTotalLabel}>{confirmation.previousBalance > 0 ? 'Grand total · includes balance' : 'Grand total'}</Text>
             <Text style={styles.confirmationTotalValue}>{money(confirmation.total)}</Text>
           </View>
           {confirmation.previousBalance > 0 && <Text style={styles.confirmationDetail}>Previous balance added · +{money(confirmation.previousBalance)}</Text>}
@@ -895,19 +895,19 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
         <SummaryLine label="Product subtotal" value={formatPeso(subtotal)} />
         <SummaryLine label="Deposits added" value={`+${formatPeso(prepared.deposit || 0)}`} />
         <SummaryLine label="Returns deducted" value={`−${formatPeso(prepared.refund || 0)}`} />
-        {previousBalance > 0 && <SummaryLine label="Previous balance" value={`+${formatPeso(previousBalance)}`} />}
+        {previousBalance > 0 && <SummaryLine label="Previous remaining balance" value={`+${formatPeso(previousBalance)}`} />}
         {roundingAdjustment > 0 && <SummaryLine label="Rounding adjustment" value={`+${formatPeso(roundingAdjustment)}`} />}
+        <SummaryLine label="Payments and credit applied" value={`−${formatPeso(paidSoFar)}`} />
         <View style={styles.invoiceGrandTotalRow}>
-          <Text style={styles.invoiceGrandTotalLabel}>Grand total</Text>
+          <Text style={styles.invoiceGrandTotalLabel}>{previousBalance > 0 ? 'Grand total · includes balance' : 'Grand total'}</Text>
           <Text style={styles.invoiceGrandTotalValue}>{formatPeso(total)}</Text>
         </View>
-        <SummaryLine label="Payments and credit applied" value={`−${formatPeso(paidSoFar)}`} />
         <SummaryLine label="Remaining balance" value={formatPeso(balanceDue)} />
         {!editingOrder && carryableBalances.length > 0 && (
           <View style={styles.openInvoiceNotice}>
-            <Text style={styles.openInvoiceTitle}>Previous balance included</Text>
+            <Text style={styles.openInvoiceTitle}>Previous remaining balance included</Text>
             <Text style={styles.openInvoiceHelp}>
-              {`${carryableBalances.length} dispatched ${carryableBalances.length === 1 ? 'invoice' : 'invoices'} · ${formatPeso(previousBalance)} will be carried into this invoice. The earlier invoices stay in history.`}
+              {`${carryableBalances.length} dispatched ${carryableBalances.length === 1 ? 'invoice' : 'invoices'} · ${formatPeso(previousBalance)} is added to this invoice's grand total. The earlier invoices stay in history.`}
             </Text>
           </View>
         )}
@@ -990,16 +990,16 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
           <SummaryLine label="Product subtotal" value={formatPeso(order.subtotal)} />
           <SummaryLine label="Deposits added" value={`+${formatPeso(depositTotal)}`} />
           <SummaryLine label="Returns deducted" value={`−${formatPeso(returnTotal)}`} />
-          {order.previousBalanceTotal > 0 && <SummaryLine label="Previous balance" value={`+${formatPeso(order.previousBalanceTotal)}`} />}
+          {order.previousBalanceTotal > 0 && <SummaryLine label="Previous remaining balance" value={`+${formatPeso(order.previousBalanceTotal)}`} />}
           {order.previousInvoiceNumbers?.length > 0 && <Text style={styles.infoSecondary}>Carried from {order.previousInvoiceNumbers.join(', ')}</Text>}
           {order.balanceCarriedForward > 0 && <SummaryLine label="Balance carried forward" value={formatPeso(order.balanceCarriedForward)} />}
           {order.balanceCarriedForwardTo?.length > 0 && <Text style={styles.infoSecondary}>Carried to {order.balanceCarriedForwardTo.join(', ')}</Text>}
           {order.roundUpAdjustment > 0 && <SummaryLine label="Rounding adjustment" value={`+${formatPeso(order.roundUpAdjustment)}`} />}
+          <SummaryLine label="Paid" value={`−${formatPeso(order.amountPaid)}`} valueColor={theme.colors.success} />
           <View style={styles.invoiceGrandTotal}>
-            <Text style={styles.invoiceTotalLabel}>Grand total</Text>
+            <Text style={styles.invoiceTotalLabel}>{order.previousBalanceTotal > 0 ? 'Grand total · includes balance' : 'Grand total'}</Text>
             <Text style={styles.invoiceTotalValue}>{formatPeso(order.grandTotal)}</Text>
           </View>
-          <SummaryLine label="Paid" value={`−${formatPeso(order.amountPaid)}`} valueColor={theme.colors.success} />
           <SummaryLine label="Remaining balance" value={formatPeso(order.remainingBalance)} valueColor={order.remainingBalance > 0 ? theme.colors.danger : theme.colors.success} />
         </View>
 

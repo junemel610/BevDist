@@ -53,10 +53,15 @@ export function BalancesScreen({ navigation }) {
     return () => clearTimeout(timeout);
   }, [notice]);
 
-  const records = useMemo(() => balances.map(balance => ({
-    ...balance,
-    status: visibleBalanceStatus(balance),
-  })), [balances]);
+  const records = useMemo(() => {
+    const orderById = new Map(orders.map(order => [order.id, order]));
+    return balances.map(balance => ({
+      ...balance,
+      status: orderById.get(balance.orderId)?.status === 'cancelled'
+        ? 'cancelled'
+        : visibleBalanceStatus(balance),
+    }));
+  }, [balances, orders]);
   const counts = useMemo(() => records.reduce((result, balance) => {
     if (Object.hasOwn(result, balance.status)) result[balance.status] += 1;
     return result;
