@@ -71,7 +71,7 @@ const tabIcons = {
 const tabLabels = {
   Dashboard: 'Home',
   Invoices: 'Invoice',
-  Inventory: 'Stock',
+  Inventory: 'Inventory',
   Orders: 'Purchases',
   Balances: 'Balance',
   Profile: 'Profile',
