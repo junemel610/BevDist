@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 29);
+  assert.equal((await migrate(pool)).length, 30);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -244,7 +244,10 @@ test('unpaid dispatched balances carry forward as one linked balance without dou
   assert.equal((await one('SELECT count(*) AS count FROM invoice_balance_transfers WHERE transfer_type=\'RESTORE\'')).count, '1');
 
   const { salesSummary } = await import(pathToFileURL(path.resolve(__dirname, '../../mobileFrontend/src/components/dashboard/salesSummary.js')));
-  const sales = salesSummary(snapshot.orders, snapshot.balances, snapshot.paymentTransactions);
+  const customerOrders = snapshot.orders.filter(order => order.customerId === f.customer);
+  const customerBalances = snapshot.balances.filter(balance => balance.customerId === f.customer);
+  const customerPayments = snapshot.paymentTransactions.filter(payment => payment.customerId === f.customer);
+  const sales = salesSummary(customerOrders, customerBalances, customerPayments);
   assert.equal(sales.expected, 300);
 });
 
