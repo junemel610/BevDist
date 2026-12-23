@@ -3,7 +3,7 @@ export const DISTRIBUTOR_CATALOG = [
     id: 'coca-cola', name: 'Coca-Cola', aliases: ['coca cola', 'coca-cola', 'coke'],
     groups: [
       { name: 'Small bottles', products: ['Coke Tall 8oz', 'Royal Tall 8oz', 'Sprite Tall 8oz', 'Coke Mismo', 'Royal Mismo', 'Sprite Mismo'] },
-      { name: 'Family bottles', products: ['Coke Kasalo', 'Royal Kasalo', 'Sprite Kasalo', 'Coke 1.5L', 'Royal 1.5L', 'Sprite 1.5L', 'Coke Zero 1.5L'] },
+      { name: 'Family bottles', products: ['Coke Kasalo', 'Royal Kasalo', 'Sprite Kasalo', 'C/R/S/ZXL'] },
       { name: 'Juice and water', products: ['Minute Maid', 'Wilkins 500mL', 'Wilkins 1L', 'Wilkins 7L'] },
     ],
   },

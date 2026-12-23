@@ -4,7 +4,12 @@ import { DISTRIBUTOR_CATALOG, distributorIdForProduct, findCatalogProduct, other
 
 test('distributor selector includes the supplied manufacturers and full product list', () => {
   assert.deepEqual(DISTRIBUTOR_CATALOG.map(item => item.name), ['Coca-Cola', 'Pepsi', 'Asia Brewery', 'ARC Product', 'San Miguel', 'Magnolia Product']);
-  assert.equal(DISTRIBUTOR_CATALOG.flatMap(item => item.groups.flatMap(group => group.products)).length, 54);
+  assert.equal(DISTRIBUTOR_CATALOG.flatMap(item => item.groups.flatMap(group => group.products)).length, 51);
+  const colaProducts = DISTRIBUTOR_CATALOG.find(item => item.id === 'coca-cola').groups.flatMap(group => group.products);
+  assert.equal(colaProducts.includes('C/R/S/ZXL'), true);
+  for (const retiredName of ['Coke 1.5L', 'Royal 1.5L', 'Sprite 1.5L', 'Coke Zero 1.5L']) {
+    assert.equal(colaProducts.includes(retiredName), false);
+  }
   const asiaDrinks = DISTRIBUTOR_CATALOG.find(item => item.id === 'asia-brewery').groups.find(group => group.name === 'Drinks').products;
   assert.equal(asiaDrinks.includes('Cobra'), false);
   assert.deepEqual(asiaDrinks.slice(0, 3), ['Cobra Yellow', 'Cobra Green', 'Cobra Red']);
@@ -14,11 +19,11 @@ test('distributor selector includes the supplied manufacturers and full product 
 
 test('saved supplier spelling variants map to the right distributor and catalog product', () => {
   const products = [
-    { id: 'cola', name: 'Coke 1.5L', supplier: 'Coca Cola' },
+    { id: 'cola', name: 'C/R/S/ZXL', supplier: 'Coca Cola' },
     { id: 'dew', name: 'Mountain Dew Mega', supplier: 'PepsiCo' },
   ];
   assert.equal(distributorIdForProduct(products[0]), 'coca-cola');
-  assert.equal(findCatalogProduct('Coke 1.5L', products, 'coca-cola').id, 'cola');
+  assert.equal(findCatalogProduct('C/R/S/ZXL', products, 'coca-cola').id, 'cola');
   assert.equal(distributorIdForProduct(products[1]), 'pepsi');
 });
 
