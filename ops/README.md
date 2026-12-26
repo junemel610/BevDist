@@ -1,23 +1,25 @@
 # BevDist deployment on a Windows 11 Surface
 
-This setup runs the browser app, Express API, and PostgreSQL on the same Surface. It binds the API to `127.0.0.1`, so other Wi-Fi devices cannot connect to it. The Windows machine only needs Node.js and PostgreSQL; Expo is used on the development Mac to build the web files.
+This setup runs the browser app, Express API, and PostgreSQL on the same Surface. It binds the API to `127.0.0.1`, so other Wi-Fi devices cannot connect to it. The Windows machine only needs Node.js and PostgreSQL. The web files are built on the Surface from the checked-out source.
 
-## 1. Build the web app on the Mac
+## 1. Build the web app on the Surface
 
-From the project folder:
+After cloning, build the frontend in PowerShell:
 
-```bash
-cd mobileFrontend
-EXPO_PUBLIC_API_URL=http://127.0.0.1:5000 npx expo export --platform web
+```powershell
+Set-Location "C:\Users\MilaStore\Documents\BevDist\mobileFrontend"
+npm.cmd ci --include=dev
+$env:EXPO_PUBLIC_API_URL = 'http://127.0.0.1:5000'
+npx.cmd expo export --platform web
 ```
 
-Copy the generated `mobileFrontend/dist` folder to the same location in the repository on the Surface. Do not commit `dist`; it is ignored by Git. This web bundle points to the API on the Surface itself.
+For subsequent updates, use the updater below; it builds the frontend automatically.
 
 ## 2. Prepare the Surface
 
 1. Install Node.js LTS and PostgreSQL 15. Keep the PostgreSQL administrator password available during setup.
 2. Clone the private repository to a stable folder, for example `C:\BevDist`.
-3. Copy the web build into `C:\BevDist\mobileFrontend\dist`.
+3. Build the frontend in the clone as shown above (adjust the path if needed).
 4. Open PowerShell in the repository folder and run:
 
 ```powershell
@@ -58,6 +60,31 @@ To start the API automatically whenever the Surface user signs in:
 
 The manager writes logs to `%LOCALAPPDATA%\BevDist\logs`. Keep the Surface plugged in and configure Windows power settings so it does not sleep during business hours.
 
+## Update an existing Surface installation
+
+Push the intended commits from the development Mac first. Close the POS browser and run on the Surface:
+
+```powershell
+Set-Location "C:\Users\MilaStore\Documents\BevDist"
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+git pull --ff-only
+.\ops\update-server.ps1
+```
+
+The initial pull obtains the updater the first time. After it is available, future updates only need the location, execution-policy, and script commands; the script pulls updates itself.
+
+The updater checks for tracked local changes, fetches Git updates, stops the managed API, refuses to continue if port 5000 is still occupied, creates a local database backup, pulls with `--ff-only`, installs backend/frontend dependencies with `npm.cmd ci`, checks the database, builds the frontend with the local API URL, runs `npm.cmd run db:migrate`, publishes the complete web build, starts the API, and checks API/database health. Pending migrations run automatically; already-applied migrations are checked and skipped by the migration runner.
+
+Keep the POS closed throughout the update. The prior web build is retained in `%LOCALAPPDATA%\BevDist\web-previous`. Backups are stored in `%LOCALAPPDATA%\BevDist\backups`. If a step fails, resolve its error before using the POS or rerunning. The updater does not automatically roll back code or the database, and failures after stopping the API can leave it offline. Logs are in `%LOCALAPPDATA%\BevDist\logs`.
+
+If the intended commit has already been pulled and you want to deploy it without another network pull:
+
+```powershell
+.\ops\update-server.ps1 -SkipPull
+```
+
+After success, open **http://127.0.0.1:5000**, press **Ctrl+F5**, sign in, and verify inventory/invoice data. This updater is for an existing installation; use the setup procedure above on a new Surface.
+
 ## 4. Back up and restore
 
 Create a local custom-format backup:
@@ -96,5 +123,5 @@ Restore replaces matching database objects and data. Confirm the backup path and
 
 - Keep `mobileBackend\.env` private and out of Git. The frontend bundle contains only the local API address, never database credentials or the JWT secret.
 - If phones/tablets need access later, that is a separate LAN configuration: choose a stable Surface IP, update the frontend build URL, bind the API to the LAN, and add a narrowly scoped Windows Firewall rule. Do not change this single-device setup to `0.0.0.0` by default.
-- Updating the app means rebuilding `dist` on the Mac, copying it to the Surface, pulling the code update there, and restarting the API. Back up the database before applying schema migrations.
+- Update the app on the Surface with `ops\update-server.ps1`; it builds `dist`, backs up the database, and applies pending migrations.
 - These scripts do not install Windows software. Install Node.js and PostgreSQL first using their official installers.
