@@ -6,6 +6,7 @@
   "scripts": {
     "db:check": "node scripts/check-database.js",
     "db:migrate": "node scripts/migrate.js",
+    "db:seed:dev": "node scripts/seed-dev.js",
     "user:create": "node scripts/create-user.js",
     "user:reset": "node scripts/reset-user-password.js",
     "test:db": "node --test test/schema.test.js test/product-consolidation.test.js",

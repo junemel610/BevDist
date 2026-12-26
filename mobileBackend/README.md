@@ -78,3 +78,15 @@ Copy `mobileFrontend/.env.example` to `mobileFrontend/.env.local` and set `EXPO_
 The app loads persisted records after login and refreshes them after saves. A new database starts with empty business lists. Add a product in Inventory (including its supplier and opening stock), save a customer, then create an invoice. Confirmations precede writes. Inventory count changes require a reason; stale counts and changes below reserved stock are rejected. If the save result or refresh is uncertain, the app requires a refresh and review before further saves. Session tokens are held only in memory; app reload requires another sign-in. Failed network sign-out keeps the session available for retry; successful sign-out revokes the server session.
 
 Current verification covers a real HTTP/database flow through the mobile API helpers and a web bundle export. Customer container deposit/return editing and signed PDF/XLSX lines are implemented. Manual Expo Go checks, including native file sharing, remain pending. Demo fixtures remain available for pure unit tests but are not loaded into the running app. No business data was inserted into the local app database during this implementation.
+
+## Development demo data
+
+On the development Mac only, from `mobileBackend`:
+
+```bash
+npm run db:seed:dev
+```
+
+The seed command requires the existing local `bevdist_dev_generic` database and an active POS login. It refuses remote hosts, other database names, and `NODE_ENV=production`. It adds 12 `[DEV SEED]` products across the six suppliers, each initially holding 100 cases at demo prices, six labelled demo customers, and seven invoices covering pending/unpaid, dispatched/unpaid, dispatched/partial, dispatched/paid, cancelled, and a carried-balance chain. Every invoice includes products from all six suppliers.
+
+Existing business records and login credentials are retained. Repeated runs keep existing demo products and invoices rather than resetting their prices, stock, or status. Each workflow commits through the normal application services; an interrupted run may leave some examples created. Review any error before rerunning. Reload the app to see the data. This is an explicit local command; deployment and migrations do not run it automatically.
