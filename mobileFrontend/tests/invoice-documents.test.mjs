@@ -87,3 +87,19 @@ test('PDF and Excel use the same store identity, invoice details, and three-colu
   assert.deepEqual(rows[12], ['Product', '', 'QTY', 'PRICE']);
   assert.match(html, /<th>Product<\/th><th>QTY<\/th><th>PRICE<\/th>/);
 });
+
+test('PDF and Excel group supplier lines for every invoice status without changing totals', () => {
+  const products = [{ id: 'm', supplier: 'Magnolia' }, { id: 'c', supplier: 'Coke' }, { id: 'p', supplier: 'Pepsi' }];
+  const items = ['m', 'p', 'c'].map(productId => ({ productId, productName: `Custom ${productId}`, quantity: 1, casePrice: 100 }));
+  for (const status of ['unpaid', 'partial', 'paid', 'transferred', 'cancelled']) {
+    const data = { ...order, items };
+    const summary = { ...invoice, status };
+    const html = invoiceHtml(data, summary, products);
+    assert.ok(html.indexOf('Custom c') < html.indexOf('Custom p'));
+    assert.ok(html.indexOf('Custom p') < html.indexOf('Custom m'));
+    const rows = XLSX.utils.sheet_to_json(invoiceWorkbook(data, summary, products).Sheets.Invoice, { header: 1 });
+    assert.deepEqual(rows.filter(row => String(row[0]).startsWith('Custom ')).map(row => row[0].split('\n')[0]), ['Custom c', 'Custom p', 'Custom m']);
+    assert.equal(rows.find(row => row[0] === 'GRAND TOTAL')[3], order.grandTotal);
+    assert.deepEqual(data.items, items);
+  }
+});

@@ -31,3 +31,17 @@ test('unlisted products remain available under their saved supplier filter', () 
   const filters = otherDistributorFilters([{ id: 'x', supplierId: 's1', supplier: 'Local Drinks' }]);
   assert.deepEqual(filters, [{ id: 'supplier:s1', name: 'Local Drinks' }]);
 });
+
+test('invoice supplier ordering is stable, groups other suppliers last, and does not mutate lines', async () => {
+  const { sortInvoiceProducts } = await import('../src/components/orders/distributorCatalog.js');
+  const suppliers = ['Local One', 'Magnolia', 'Coke', 'Local Two', 'Pepsi', 'Asia Brew', 'ARC', 'San Miguel', 'Coke', 'Local One'];
+  const items = suppliers.map((supplier, id) => ({ id, supplier, quantity: id + 1 }));
+  assert.deepEqual(sortInvoiceProducts(items).map(item => item.id), [2, 8, 4, 5, 6, 7, 1, 0, 9, 3]);
+  assert.deepEqual(items.map(item => item.id), suppliers.map((_, id) => id));
+});
+
+test('historical invoice lines use product IDs and fall back to exact catalog names', async () => {
+  const { sortInvoiceProducts } = await import('../src/components/orders/distributorCatalog.js');
+  const items = [{ productId: 'p', productName: 'Old custom name' }, { productName: 'Coke Tall 8oz' }, { productName: 'Unknown' }];
+  assert.deepEqual(sortInvoiceProducts(items, [{ id: 'p', supplier: 'Pepsi' }]), [items[1], items[0], items[2]]);
+});

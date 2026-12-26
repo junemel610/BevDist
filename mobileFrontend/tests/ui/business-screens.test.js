@@ -444,9 +444,9 @@ test('invoice preview routes PDF and Excel actions to the selected invoice expor
   await userEvent.press(screen.getByRole('button', { name: /View details/ }));
   await userEvent.press(screen.getByText('Preview / export invoice'));
   await userEvent.press(screen.getByRole('button', { name: 'Export INV-001 as PDF' }));
-  expect(exportInvoicePdf).toHaveBeenCalledWith(expect.objectContaining({ id: 'invoice-1' }), expect.objectContaining({ orderId: 'invoice-1' }));
+  expect(exportInvoicePdf).toHaveBeenCalledWith(expect.objectContaining({ id: 'invoice-1' }), expect.objectContaining({ orderId: 'invoice-1' }), app.products);
   await userEvent.press(screen.getByRole('button', { name: 'Export INV-001 as Excel' }));
-  expect(exportInvoiceExcel).toHaveBeenCalledWith(expect.objectContaining({ id: 'invoice-1' }), expect.any(Object));
+  expect(exportInvoiceExcel).toHaveBeenCalledWith(expect.objectContaining({ id: 'invoice-1' }), expect.any(Object), app.products);
 });
 
 test('inventory filters expose their selected state and search can be cleared', async () => {
@@ -458,4 +458,36 @@ test('inventory filters expose their selected state and search can be cleared', 
   expect(screen.queryByRole('button', { name: 'Edit Cola inventory' })).not.toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Clear search' }));
   expect(screen.getByRole('button', { name: 'Edit Cola inventory' })).toBeOnTheScreen();
+});
+
+test('invoice details and the editing draft group selected products by supplier', async () => {
+  const template = app.products[0];
+  app.products = [
+    { ...template, id: 'm', name: 'Magnolia custom', supplier: 'Magnolia' },
+    { ...template, id: 'p', name: 'Pepsi custom', supplier: 'Pepsi' },
+    { ...template, id: 'c', name: 'Coke custom', supplier: 'Coke' },
+  ];
+  app.orders[0].items = app.products.map(product => ({ ...app.orders[0].items[0], productId: product.id, productName: product.name }));
+  await invoiceScreen({ openInvoiceId: 'invoice-1' });
+  expect(screen.getAllByText(/^(Magnolia|Pepsi|Coke) custom$/).map(node => node.props.children)).toEqual(['Coke custom', 'Pepsi custom', 'Magnolia custom']);
+  await userEvent.press(screen.getByText('Edit invoice'));
+  expect(screen.getAllByLabelText(/custom, .*quantity in cases/).map(node => node.props.accessibilityLabel.split(',')[0])).toEqual(['Coke custom', 'Pepsi custom', 'Magnolia custom']);
+});
+
+
+test('new invoice draft reorders selected products as products are added', async () => {
+  const template = app.products[0];
+  app.products = [
+    { ...template, id: 'm', name: 'Magnolia custom', supplier: 'Magnolia' },
+    { ...template, id: 'p', name: 'Pepsi custom', supplier: 'Pepsi' },
+    { ...template, id: 'c', name: 'Coke custom', supplier: 'Coke' },
+  ];
+  await invoiceScreen({ openCreateInvoiceToken: 1 });
+  await selectInvoiceProduct('Magnolia custom');
+  await selectInvoiceProduct('Pepsi custom');
+  await selectInvoiceProduct('Coke custom');
+  const quantities = screen.getAllByLabelText(/custom, .*quantity in cases/);
+  expect(quantities.map(node => node.props.accessibilityLabel.split(',')[0])).toEqual(['Coke custom', 'Pepsi custom', 'Magnolia custom']);
+  await fireEvent.changeText(quantities[0], '2');
+  expect(screen.getAllByLabelText(/custom, .*quantity in cases/).map(node => node.props.accessibilityLabel.split(',')[0])).toEqual(['Coke custom', 'Pepsi custom', 'Magnolia custom']);
 });

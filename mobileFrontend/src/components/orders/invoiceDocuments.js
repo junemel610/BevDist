@@ -1,3 +1,4 @@
+import { sortInvoiceProducts } from './distributorCatalog.js';
 import * as XLSX from '@redoper1/xlsx-js-style';
 import { refundAmount, caseLineAmount } from './containerReturns.js';
 import { casePackDisplay } from './casePacks.js';
@@ -17,11 +18,11 @@ function escapeHtml(value) {
   })[character]);
 }
 
-export function invoiceHtml(order, invoice) {
+export function invoiceHtml(order, invoice, products = []) {
   const productSubtotal = Number(order.subtotal ?? order.items.reduce((sum, item) => sum + caseLineAmount(item.quantity, Number(item.casePrice ?? item.unitPrice) || 0), 0));
   const depositTotal = Number(order.containerDepositTotal ?? (order.containerReturns || []).filter(entry => entry.kind === 'deposit').reduce((sum, entry) => sum + refundAmount(entry), 0));
   const returnTotal = Number(order.containerRefundTotal ?? (order.containerReturns || []).filter(entry => entry.kind !== 'deposit').reduce((sum, entry) => sum + refundAmount(entry), 0));
-  const itemRows = order.items.map(item => {
+  const itemRows = sortInvoiceProducts(order.items, products).map(item => {
     const price = Number(item.casePrice ?? item.unitPrice) || 0;
     const lineTotal = caseLineAmount(item.quantity, price);
     return `<tr>
@@ -97,7 +98,7 @@ export function invoiceHtml(order, invoice) {
   </body></html>`;
 }
 
-export function invoiceWorkbook(order, invoice) {
+export function invoiceWorkbook(order, invoice, products = []) {
   const ink = 'FF111111';
   const border = 'FF999999';
   const returnEntries = order.containerReturns || [];
@@ -118,7 +119,7 @@ export function invoiceWorkbook(order, invoice) {
     ['Contact / Tel No:', order.customer.contact || ''],
     [],
     ['Product', null, 'QTY', 'PRICE'],
-    ...order.items.map(item => {
+    ...sortInvoiceProducts(order.items, products).map(item => {
       const price = Number(item.casePrice ?? item.unitPrice) || 0;
       return [
         `${item.productName}\n${item.unitsPerCase ? casePackDisplay({ id: item.packId, label: item.packLabel, unitsPerCase: item.unitsPerCase }) : item.packLabel || 'Case'} · ₱${peso(price)} per case`,

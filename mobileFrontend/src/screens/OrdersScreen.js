@@ -22,6 +22,7 @@ import { DiscardDraftModal } from '../components/ui/DiscardDraftModal';
 import { CustomerPaymentModal } from '../components/balances/CustomerPaymentModal';
 import { DeliveryBadge } from '../components/orders/DeliveryBadge';
 import { ContainerReturnEditor } from '../components/orders/ContainerReturnEditor';
+import { sortInvoiceProducts } from '../components/orders/distributorCatalog';
 import { InvoiceProductPicker } from '../components/orders/InvoiceProductPicker';
 import { prepareContainerReturns, refundAmount, caseLineAmount } from '../components/orders/containerReturns';
 import { invoiceEditorProducts } from '../components/orders/pendingInvoice';
@@ -140,8 +141,8 @@ export function OrdersScreen({ navigation, route }) {
     setExporting(format);
     try {
       const balance = balances.find(item => item.orderId === order.id);
-      if (format === 'pdf') await exportInvoicePdf(order, balance);
-      else await exportInvoiceExcel(order, balance);
+      if (format === 'pdf') await exportInvoicePdf(order, balance, products);
+      else await exportInvoiceExcel(order, balance, products);
     } catch (error) {
       console.error('Invoice export failed:', error);
       const message = error?.message || 'Could not create this invoice file. Please try again.';
@@ -306,6 +307,7 @@ export function OrdersScreen({ navigation, route }) {
 
       <OrderDetailModal
         order={detailOrder}
+        products={products}
         width={width}
         exporting={exporting}
         onExportPdf={() => exportInvoice('pdf', detailOrder)}
@@ -390,7 +392,7 @@ export function OrdersScreen({ navigation, route }) {
           });
         }}
         onSave={() => {
-          const items = invoiceProducts.flatMap(product => casePacksForProduct(product).flatMap(pack => {
+          const items = sortInvoiceProducts(invoiceProducts).flatMap(product => casePacksForProduct(product).flatMap(pack => {
             const quantity = Number(cart[`${product.id}:${pack.id}`]) || 0;
             const item = quantity > 0 ? invoiceCaseItem(product, pack, quantity) : null;
             return item ? [item] : [];
@@ -645,7 +647,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
   const prepared = prepareContainerReturns(containerReturns, subtotal, balances.find(balance => balance.orderId === editingOrder?.id)?.amountPaid || 0);
   const baseTotal = prepared.total ?? subtotal;
   const itemCount = Object.values(cart).reduce((sum, quantity) => sum + (Number(quantity) || 0), 0);
-  const selectedProducts = products.filter(product => casePacksForProduct(product).some(pack => Number(cart[`${product.id}:${pack.id}`]) > 0));
+  const selectedProducts = sortInvoiceProducts(products.filter(product => casePacksForProduct(product).some(pack => Number(cart[`${product.id}:${pack.id}`]) > 0)));
   const invalidQuantity = products.some(product => casePacksForProduct(product).some(pack => {
     const reserved = editingOrder?.items.filter(item => item.productId === product.id && item.packId === pack.id).reduce((sum, item) => sum + item.quantity, 0) || 0;
     return !!caseQuantityInputError(cart[`${product.id}:${pack.id}`] ?? '', getAvailableStock(product.id, pack.id) + reserved, product.wholeCasesOnly);
@@ -941,7 +943,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
   );
 }
 
-function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCancel, onExportPdf, onExportExcel, exporting, width }) {
+function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDelivered, onCancel, onExportPdf, onExportExcel, exporting, width }) {
   if (!order) return null;
   const status = STATUS[order.status] ?? STATUS.unpaid;
   const invoiceNumber = order.invoiceNumber;
@@ -963,7 +965,7 @@ function OrderDetailModal({ onPay, order, onClose, onEdit, onMarkDelivered, onCa
           <Text style={[styles.invoiceColumnHeading, styles.previewQuantityColumn]}>QTY</Text>
           <Text style={[styles.invoiceColumnHeading, styles.previewPriceColumn]}>PRICE</Text>
         </View>
-        {order.items.map((item, index) => (
+        {sortInvoiceProducts(order.items, products).map((item, index) => (
           <View key={`${item.productId}-${index}`} style={styles.invoiceItem}>
             <View style={styles.itemDescription}>
               <Text style={styles.itemName}>{item.productName}</Text>

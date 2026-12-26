@@ -8,9 +8,9 @@ import { invoiceSummary } from '../dashboard/salesSummary';
 
 const safeInvoiceName = order => String(order.invoiceNumber || order.orderNumber || 'invoice').replace(/[^a-z0-9_-]/gi, '-');
 
-export async function exportInvoicePdf(order, balance) {
+export async function exportInvoicePdf(order, balance, products = []) {
   const invoice = invoiceSummary(order, balance);
-  const html = invoiceHtml(order, invoice);
+  const html = invoiceHtml(order, invoice, products);
   if (Platform.OS === 'web') {
     const printWindow = globalThis.open?.('', '_blank');
     if (!printWindow) throw new Error('Allow pop-ups to print or save this invoice as PDF.');
@@ -33,9 +33,9 @@ export async function exportInvoicePdf(order, balance) {
   });
 }
 
-export async function exportInvoiceExcel(order, balance) {
+export async function exportInvoiceExcel(order, balance, products = []) {
   const invoice = invoiceSummary(order, balance);
-  const workbook = invoiceWorkbook(order, invoice);
+  const workbook = invoiceWorkbook(order, invoice, products);
   const filename = `invoice-${safeInvoiceName(order)}.xlsx`;
   if (Platform.OS === 'web') {
     XLSX.writeFile(workbook, filename, { bookType: 'xlsx' });
