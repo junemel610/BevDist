@@ -43,6 +43,11 @@ const FILTERS = [
   { key: 'paid', label: 'Paid / carried' },
   { key: 'cancelled', label: 'Cancelled' },
 ];
+const DISPATCH_FILTERS = [
+  { key: 'all', label: 'All Outstanding' },
+  { key: 'delivered', label: 'Dispatched' },
+  { key: 'pending', label: 'Not Dispatched' },
+];
 const DATE_FILTERS = [
   ['all', 'All time'], ['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['previousMonth', 'Last month'], ['custom', 'Custom'],
 ];
@@ -84,6 +89,7 @@ function invoicePeriodRange(period, today) {
 export function OrdersScreen({ navigation, route }) {
   const { orders, balances, products, customers, saveCustomer, createOrder, editPendingInvoice, updateOrderStatus, getAvailableStock } = useApp();
   const [activeFilter, setActiveFilter] = useState('all');
+  const [dispatchFilter, setDispatchFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
   const [dateStart, setDateStart] = useState('');
   const [dateEnd, setDateEnd] = useState('');
@@ -175,6 +181,7 @@ export function OrdersScreen({ navigation, route }) {
       || (activeFilter === 'outstanding' && ['unpaid', 'partial'].includes(order.status))
       || (activeFilter === 'paid' && ['paid', 'transferred'].includes(order.status))
       || order.status === activeFilter)
+    .filter(order => activeFilter !== 'outstanding' || dispatchFilter === 'all' || order.deliveryStatus === dispatchFilter)
     .filter(order => {
       const query = search.trim().toLocaleLowerCase();
       return !query || order.invoiceNumber.toLocaleLowerCase().includes(query)
@@ -182,7 +189,7 @@ export function OrdersScreen({ navigation, route }) {
     })
     .filter(order => !selectedDateRange || ((!selectedDateRange[0] || order.date >= selectedDateRange[0]) && order.date <= selectedDateRange[1]))
     .slice()
-    .sort((a, b) => b.date.localeCompare(a.date)), [orders, invoiceFor, activeFilter, search, selectedDateRange]);
+    .sort((a, b) => b.date.localeCompare(a.date)), [orders, invoiceFor, activeFilter, dispatchFilter, search, selectedDateRange]);
   const pageCount = Math.max(1, Math.ceil(visibleOrders.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pagedOrders = visibleOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -269,7 +276,7 @@ export function OrdersScreen({ navigation, route }) {
                 return (
                   <Pressable
                     key={filter.key}
-                    onPress={() => changePageFilter(setActiveFilter)(filter.key)}
+                    onPress={() => { changePageFilter(setActiveFilter)(filter.key); setDispatchFilter('all'); }}
                     accessibilityRole="button"
                     accessibilityLabel={`${filter.label}, ${counts[filter.key]} ${counts[filter.key] === 1 ? 'invoice' : 'invoices'}`}
                     accessibilityState={{ selected }}
@@ -283,6 +290,17 @@ export function OrdersScreen({ navigation, route }) {
                 );
               })}
             </ScrollView>
+            {activeFilter === 'outstanding' && <View>
+              <Text style={styles.filterGroupLabel}>Dispatch status</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList} accessibilityLabel="Filter outstanding invoices by dispatch status">
+                {DISPATCH_FILTERS.map(filter => {
+                  const selected = dispatchFilter === filter.key;
+                  return <Pressable key={filter.key} onPress={() => changePageFilter(setDispatchFilter)(filter.key)} accessibilityRole="button" accessibilityLabel={filter.label} accessibilityState={{ selected }} {...(Platform.OS === 'web' ? { 'aria-pressed': selected } : {})} style={({ pressed }) => [styles.filterChip, selected && styles.filterChipSelected, pressed && styles.pressed]}>
+                    <Text style={[styles.filterLabel, selected && styles.filterLabelSelected]}>{filter.label}</Text>
+                  </Pressable>;
+                })}
+              </ScrollView>
+            </View>}
           </View>
         )}
         renderItem={({ item }) => (

@@ -460,6 +460,45 @@ test('inventory filters expose their selected state and search can be cleared', 
   expect(screen.getByRole('button', { name: 'Edit Cola inventory' })).toBeOnTheScreen();
 });
 
+test('outstanding dispatch filters exclude paid/cancelled invoices and reset when type changes', async () => {
+  const base = app.orders[0];
+  app.orders = [
+    { ...base, id: 'pending', invoiceNumber: 'INV-PENDING', deliveryStatus: 'pending' },
+    { ...base, id: 'sent', invoiceNumber: 'INV-SENT', deliveryStatus: 'delivered' },
+    { ...base, id: 'paid', invoiceNumber: 'INV-PAID', deliveryStatus: 'delivered' },
+    { ...base, id: 'cancelled', invoiceNumber: 'INV-CANCELLED', status: 'cancelled' },
+  ];
+  app.balances = [{ ...app.balances[0], orderId: 'paid', remainingBalance: 0, amountPaid: 200 }];
+  await invoiceScreen();
+  expect(screen.queryByRole('button', { name: 'All Outstanding' })).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: /^Outstanding,/ }));
+  expect(screen.getByRole('button', { name: 'All Outstanding' }).props.accessibilityState.selected).toBe(true);
+  expect(screen.getByText('INV-PENDING')).toBeOnTheScreen();
+  expect(screen.getByText('INV-SENT')).toBeOnTheScreen();
+  expect(screen.queryByText('INV-PAID')).toBeNull();
+  expect(screen.queryByText('INV-CANCELLED')).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: 'Dispatched', exact: true }));
+  expect(screen.queryByText('INV-PENDING')).toBeNull();
+  expect(screen.getByText('INV-SENT')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Search invoices by invoice number or customer'), 'PENDING');
+  expect(screen.queryByText('INV-SENT')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Search invoices by invoice number or customer'), '');
+  expect(screen.getByText('INV-SENT')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Date range', exact: true }));
+  await fireEvent.changeText(screen.getByLabelText('Invoice date start'), '2026-10-25');
+  expect(screen.queryByText('INV-SENT')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Invoice date start'), '2026-10-24');
+  await fireEvent.changeText(screen.getByLabelText('Invoice date end'), '2026-10-24');
+  expect(screen.getByText('INV-SENT')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Not Dispatched', exact: true }));
+  expect(screen.getByText('INV-PENDING')).toBeOnTheScreen();
+  expect(screen.queryByText('INV-SENT')).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: /^All invoices,/ }));
+  expect(screen.queryByRole('button', { name: 'All Outstanding' })).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name: /^Outstanding,/ }));
+  expect(screen.getByRole('button', { name: 'All Outstanding' }).props.accessibilityState.selected).toBe(true);
+});
+
 test('invoice details and the editing draft group selected products by supplier', async () => {
   const template = app.products[0];
   app.products = [
