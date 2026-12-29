@@ -10,6 +10,8 @@ export const INVOICE_PAPERS = {
   large: { label: 'Large', dimensions: '4.25 × 5.50 in', width: 306, height: 396 },
 };
 export const INVOICE_MARGINS = { left: 18, top: 18, right: 54, bottom: 54 };
+const INVOICE_FONT_LIMITS = { max: 11, min: 8 };
+const SECONDARY_FONT_RATIO = .75;
 const money = amount => Number(amount || 0).toLocaleString('en-PH', { maximumFractionDigits: 2, minimumFractionDigits: Number(amount || 0) % 1 ? 2 : 0 });
 export function shortInvoiceNumber(value) {
   return String(value || '').replace(/^INV-(?:\d{8}|\d{6})-(\d+)$/, 'INV-$1');
@@ -38,7 +40,7 @@ export function layoutInvoice(order, paperKey, products = []) {
   const content = invoicePrintRows(order, products);
   const build = (size, preferSingleLine, allowWordBreak = false) => {
     const commands = [];
-    const secondarySize = size * .75;
+    const secondarySize = size * SECONDARY_FONT_RATIO;
     let y = top;
     // Measure each cell with its own font; align numerals with the primary row
     // baseline and reserve the full height of wrapped product/customer labels.
@@ -116,9 +118,9 @@ export function layoutInvoice(order, paperKey, products = []) {
   // Fit by width as well as height: use the largest font that keeps every
   // row on one line. Wrap unusually long labels only when no single-line
   // layout fits at the established minimum font size.
-  return fitLayout(size => build(size, true))
-    ?? fitLayout(size => build(size, false))
-    ?? fitLayout(size => build(size, false, true));
+  return fitLayout(size => build(size, true), INVOICE_FONT_LIMITS)
+    ?? fitLayout(size => build(size, false), INVOICE_FONT_LIMITS)
+    ?? fitLayout(size => build(size, false, true), INVOICE_FONT_LIMITS);
 }
 
 export function recommendInvoicePaper(order, products = []) {

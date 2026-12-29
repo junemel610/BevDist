@@ -17,7 +17,7 @@ test('PDF retains exact margins, shortened ID, customer name, product names and 
   const data = { ...order, invoiceNumber: 'INV-20261024-0001' };
   const layout = layoutInvoice(data, 'medium');
   const texts = layout.commands.map(c => c.text).filter(Boolean);
-  assert.equal(layout.fontSize, 14.4);
+  assert.equal(layout.fontSize, 11);
   assert.ok(texts.includes('INV-0001'));
   assert.ok(texts.includes('Store <One>'));
   assert.ok(texts.includes('Beverage'));
@@ -32,8 +32,8 @@ test('PDF retains exact margins, shortened ID, customer name, product names and 
 test('portrait invoices use two measured font sizes, separated headings, centered quantity and a short total rule', () => {
   const data = { ...order, invoiceNumber: 'INV-20261024-0001', previousBalanceTotal: 500, containerDepositTotal: 200, grandTotal: 890 };
   const layout = layoutInvoice(data, 'medium');
-  assert.equal(layout.fontSize, 14.4);
-  assert.ok(Math.abs(layout.secondaryFontSize - 10.8) < 1e-6);
+  assert.equal(layout.fontSize, 11);
+  assert.ok(Math.abs(layout.secondaryFontSize - 8.25) < 1e-6);
   const get = text => layout.commands.find(c => c.text === text);
   for (const text of ["Mila's Store", '09569569553 / 856-70568', 'INV-0001', '10/24/26', 'Qty', 'Price', '2', '200', '+200 / -10', '+500']) {
     assert.equal(get(text).size, layout.secondaryFontSize, text);
@@ -64,7 +64,7 @@ test('all adjustment combinations fit maximum samples within exact margins and u
       const result = layoutInvoice(data, paper);
       assert.ok(result, `${paper} mask ${mask}`);
       assert.deepEqual([result.width, result.height], expected[paper]);
-      assert.ok(result.fontSize <= 14.4 && result.fontSize >= 8);
+      assert.ok(result.fontSize <= 11 && result.fontSize >= 8);
       assert.equal(result.secondaryFontSize, result.fontSize * .75);
       assert.ok(result.secondaryFontSize >= 6);
       assert.equal(recommendInvoicePaper(data), paper);
@@ -85,11 +85,11 @@ test('all adjustment combinations fit maximum samples within exact margins and u
       assert.equal((print.match(/<text /g) || []).length, result.commands.filter(c => c.kind === 'text' && c.text).length);
     }
   }
-  assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'medium').fontSize, 14.4);
+  assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'medium').fontSize, 11);
   assert.throws(() => invoicePdf({ ...order, items: Array.from({length: 120}, () => order.items[0]) }, 'small'), /cannot fit/);
 });
 
-test('small portrait shrinks text instead of wrapping the phone numbers, full short ID or product name', () => {
+test('smaller primary cap keeps phone numbers, full short ID or product name on one line', () => {
   const data = {
     ...order, invoiceNumber: 'INV-122226-00000001', date: '2026-12-22', customer: { name: '9001 manila' },
     items: [{ productName: 'Summit 1L', quantity: 1, casePrice: 200.2 }],
@@ -97,7 +97,7 @@ test('small portrait shrinks text instead of wrapping the phone numbers, full sh
   };
   const small = layoutInvoice(data, 'small');
   const texts = small.commands.filter(c => c.kind === 'text');
-  assert.ok(small.fontSize < 14.4);
+  assert.equal(small.fontSize, 11);
   assert.ok(small.fontSize >= 8);
   for (const label of ['09569569553 / 856-70568', 'INV-00000001', '12/22/26', 'Summit 1L', '9001 manila']) {
     assert.equal(texts.filter(c => c.text === label).length, 1, label);
@@ -105,8 +105,17 @@ test('small portrait shrinks text instead of wrapping the phone numbers, full sh
   assert.equal(texts.find(c => c.text === 'INV-00000001').y, texts.find(c => c.text === '12/22/26').y);
   assert.equal(texts.find(c => c.text === 'Summit 1L').y, texts.find(c => c.text === '1').y);
   assert.equal(texts.at(-1).text, '200.20');
-  assert.equal(layoutInvoice(data, 'medium').fontSize, 14.4);
-  assert.equal(layoutInvoice(data, 'large').fontSize, 14.4);
+  assert.equal(layoutInvoice(data, 'medium').fontSize, 11);
+  assert.equal(layoutInvoice(data, 'large').fontSize, 11);
+});
+
+test('the invoice font still reduces below the new cap when horizontal space requires it', () => {
+  const data = { ...order, items: [{ ...order.items[0], productName: 'Summit Pure 1L' }], containerRefundTotal: 0 };
+  const small = layoutInvoice(data, 'small');
+  assert.ok(small.fontSize < 11 && small.fontSize >= 8);
+  assert.ok(small.commands.some(c => c.text === 'Summit Pure 1L'));
+  assert.equal(small.secondaryFontSize, small.fontSize * .75);
+  assert.equal(layoutInvoice(data, 'medium').fontSize, 11);
 });
 
 test('unusually long product names may wrap as a last resort without splitting header details or omitting content', () => {
