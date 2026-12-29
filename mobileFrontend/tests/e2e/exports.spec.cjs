@@ -49,7 +49,8 @@ test('inventory summary downloads one Letter-sized PDF with supplier and table h
   const pdf = await fs.readFile(await download.path(), 'ascii');
   expect(pdf).toContain('/MediaBox [0 0 612 792]');
   expect(pdf).toContain('/Count 1');
-  for (const text of [data.supplierName, data.product.name, 'Product', 'Quantity']) expect(pdf).toContain(Buffer.from(text).toString('hex').toUpperCase());
+  for (const text of [data.supplierName, data.product.name, 'Quantity']) expect(pdf).toContain(Buffer.from(text).toString('hex').toUpperCase());
+  expect(pdf).not.toContain(`<${Buffer.from('Product').toString('hex').toUpperCase()}>`);
 });
 
 

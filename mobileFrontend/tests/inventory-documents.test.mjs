@@ -35,6 +35,13 @@ test('one Letter page contains all supplier tables with aligned product and quan
   assert.deepEqual(texts.filter(c => /^Product \d+$/.test(c.text)).map(c => c.text), inventorySummaryGroups(products).flatMap(group => group.rows.map(row => row.name)));
   assert.deepEqual(texts.filter(c => suppliers.includes(c.text)).map(c => c.text), suppliers);
   assert.equal(texts.filter(c => c.text === 'Quantity').length, suppliers.length);
+  assert.ok(!texts.some(c => c.text === 'Product'));
+  for (const supplier of suppliers) {
+    const heading = texts.find(c => c.text === supplier);
+    const quantity = texts[texts.indexOf(heading) + 1];
+    assert.equal(quantity.text, 'Quantity');
+    assert.equal(quantity.y, heading.y);
+  }
   for (const row of products) {
     const command = texts.find(c => c.text === row.name);
     const quantity = texts[texts.indexOf(command) + 1];

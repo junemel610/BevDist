@@ -81,8 +81,8 @@ export function layoutInventorySummary(products, date) {
       const nameWidth = columnWidth - 2 * inset - quantityWidth - 10;
       if (nameWidth < size * 3) return null;
       const heading = label => {
-        const lines = wrapText(label, columnWidth - 2 * inset, size, true);
-        return lines && { lines, height: lines.length * lineHeight + lineHeight + 5 };
+        const lines = wrapText(label, nameWidth, size, true);
+        return lines && { lines, height: lines.length * lineHeight + 3 };
       };
       const measured = groups.map(group => {
         const rows = group.rows.map(row => {
@@ -114,10 +114,8 @@ export function layoutInventorySummary(products, date) {
           for (const table of tables) {
             y += table.gap;
             table.heading.lines.forEach((line, i) => text(line, x + inset, y + size * .82 + i * lineHeight, size, true));
-            y += table.heading.lines.length * lineHeight + 2;
-            text('Product', x + inset, y + size * .82, size, true);
             text('Quantity', right - inset, y + size * .82, size, true, 'right');
-            y += lineHeight + 3;
+            y += table.heading.height;
             rule(x, right, y);
             for (const row of table.rows) {
               const baseline = y + rowPadding / 2 + size * .82;
