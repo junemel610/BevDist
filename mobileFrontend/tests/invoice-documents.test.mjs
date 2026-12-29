@@ -85,8 +85,40 @@ test('all adjustment combinations fit maximum samples within exact margins and u
       assert.equal((print.match(/<text /g) || []).length, result.commands.filter(c => c.kind === 'text' && c.text).length);
     }
   }
-  assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'small').fontSize, 14.4);
+  assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'medium').fontSize, 14.4);
   assert.throws(() => invoicePdf({ ...order, items: Array.from({length: 120}, () => order.items[0]) }, 'small'), /cannot fit/);
+});
+
+test('small portrait shrinks text instead of wrapping the phone numbers, full short ID or product name', () => {
+  const data = {
+    ...order, invoiceNumber: 'INV-122226-00000001', date: '2026-12-22', customer: { name: '9001 manila' },
+    items: [{ productName: 'Summit 1L', quantity: 1, casePrice: 200.2 }],
+    containerRefundTotal: 0, containerDepositTotal: 0, grandTotal: 200.2,
+  };
+  const small = layoutInvoice(data, 'small');
+  const texts = small.commands.filter(c => c.kind === 'text');
+  assert.ok(small.fontSize < 14.4);
+  assert.ok(small.fontSize >= 8);
+  for (const label of ['09569569553 / 856-70568', 'INV-00000001', '12/22/26', 'Summit 1L', '9001 manila']) {
+    assert.equal(texts.filter(c => c.text === label).length, 1, label);
+  }
+  assert.equal(texts.find(c => c.text === 'INV-00000001').y, texts.find(c => c.text === '12/22/26').y);
+  assert.equal(texts.find(c => c.text === 'Summit 1L').y, texts.find(c => c.text === '1').y);
+  assert.equal(texts.at(-1).text, '200.20');
+  assert.equal(layoutInvoice(data, 'medium').fontSize, 14.4);
+  assert.equal(layoutInvoice(data, 'large').fontSize, 14.4);
+});
+
+test('unusually long product names may wrap as a last resort without splitting header details or omitting content', () => {
+  const data = { ...order, items: [{ ...order.items[0], productName: 'Extra Long Beverage Product Name' }], containerRefundTotal: 0 };
+  const result = layoutInvoice(data, 'small');
+  assert.ok(result);
+  const productHeader = result.commands.findIndex(c => c.text === 'Product');
+  const totalRule = result.commands.findLastIndex(c => c.kind === 'line');
+  const name = result.commands.slice(productHeader + 1, totalRule)
+    .filter(c => c.kind === 'text' && c.x === INVOICE_MARGINS.left).map(c => c.text).join(' ');
+  assert.equal(name, data.items[0].productName);
+  assert.ok(result.commands.some(c => c.text === '09569569553 / 856-70568'));
 });
 
 test('representative mixed product names and all adjustments fit portrait paper without splitting adjustment lines', () => {
@@ -104,6 +136,7 @@ test('representative mixed product names and all adjustments fit portrait paper 
     const deposit = texts.find(c => c.text === 'Deposit/Returns');
     const balance = texts.find(c => c.text === 'Previous Balance');
     assert.ok(deposit && balance, paper);
+    for (const item of items) assert.ok(texts.some(c => c.text === item.productName), `${paper}: ${item.productName}`);
     assert.equal(deposit.y, texts.find(c => c.text === '+200 / -100').y);
     assert.equal(balance.y, texts.find(c => c.text === '+500').y);
     // Every item has an individual numeric price/quantity on the same row;

@@ -36,7 +36,7 @@ export function layoutInvoice(order, paperKey, products = []) {
   const { left, top, right, bottom } = INVOICE_MARGINS;
   const inner = width - left - right, end = width - right;
   const content = invoicePrintRows(order, products);
-  return fitLayout(size => {
+  const build = (size, preferSingleLine, allowWordBreak = false) => {
     const commands = [];
     const secondarySize = size * .75;
     let y = top;
@@ -47,9 +47,11 @@ export function layoutInvoice(order, paperKey, products = []) {
       const lineHeight = rowSize * 1.1;
       const lines = cells.map(cell => {
         const font = cell.size ?? size;
-        return cell.nowrap
-          ? (textWidth(cell.text, font, isBold) <= cell.width ? [cell.text] : null)
-          : wrapText(cell.text, cell.width, font, isBold);
+        if (preferSingleLine || cell.nowrap) {
+          return textWidth(cell.text, font, isBold) <= cell.width ? [cell.text] : null;
+        }
+        if (!allowWordBreak && String(cell.text ?? '').split(/\s+/).some(word => textWidth(word, font, isBold) > cell.width)) return null;
+        return wrapText(cell.text, cell.width, font, isBold);
       });
       if (lines.some(value => !value)) return false;
       const count = Math.max(...lines.map(value => value.length));
@@ -61,7 +63,7 @@ export function layoutInvoice(order, paperKey, products = []) {
       y += count * lineHeight;
       return true;
     };
-    const center = (text, font = size) => ({ text, x: left + inner / 2, width: inner, align: 'center', size: font });
+    const center = (text, font = size, nowrap = false) => ({ text, x: left + inner / 2, width: inner, align: 'center', size: font, nowrap });
     const gap = size * .18;
     const qtyWidth = Math.max(inner * .15, textWidth('Qty', secondarySize) + 6,
       ...content.rows.map(item => textWidth(item.quantity, secondarySize) + 6));
@@ -74,12 +76,14 @@ export function layoutInvoice(order, paperKey, products = []) {
       { text: quantity, x: end - priceWidth - qtyWidth / 2, width: qtyWidth - 4, size: secondarySize, align: 'center', nowrap: true },
       { text: amount, x: end, width: priceWidth - 4, size: secondarySize, align: 'right', nowrap: true },
     ];
-    if (!row([center(INVOICE_BUSINESS.name, secondarySize)], true)
-      || !row([center('09569569553 / 856-70568', secondarySize)])) return null;
+    if (!row([center(INVOICE_BUSINESS.name, secondarySize, true)], true)
+      || !row([center('09569569553 / 856-70568', secondarySize, true)])) return null;
     y += gap;
+    const date = shortDate(order.date);
+    const dateWidth = textWidth(date, secondarySize);
     if (!row([
-      { text: shortInvoiceNumber(order.invoiceNumber || order.orderNumber), x: left, width: inner / 2 - 3, size: secondarySize },
-      { text: shortDate(order.date), x: end, width: inner / 2 - 3, size: secondarySize, align: 'right', nowrap: true },
+      { text: shortInvoiceNumber(order.invoiceNumber || order.orderNumber), x: left, width: inner - dateWidth - 6, size: secondarySize, nowrap: true },
+      { text: date, x: end, width: dateWidth + 1e-6, size: secondarySize, align: 'right', nowrap: true },
     ])) return null;
     y += gap;
     if (!row([center(order.customer?.name || '')], true)) return null;
@@ -108,7 +112,13 @@ export function layoutInvoice(order, paperKey, products = []) {
       { text: content.total, x: end, width: totalWidth, align: 'right', nowrap: true },
     ], true)) return null;
     return { width, height, commands, contentBottom: y, secondaryFontSize: secondarySize };
-  });
+  };
+  // Fit by width as well as height: use the largest font that keeps every
+  // row on one line. Wrap unusually long labels only when no single-line
+  // layout fits at the established minimum font size.
+  return fitLayout(size => build(size, true))
+    ?? fitLayout(size => build(size, false))
+    ?? fitLayout(size => build(size, false, true));
 }
 
 export function recommendInvoicePaper(order, products = []) {
