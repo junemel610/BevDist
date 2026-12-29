@@ -31,7 +31,7 @@ import { availableCases, casePackDisplay, casePacksForProduct, invoiceCaseItem, 
 import { groupOpenCustomerBalances } from '../components/balances/customerAccounts';
 import theme from '../styles/theme';
 import { confirmAction, showAppAlert } from '../utils/confirmAction';
-import { exportInvoiceExcel, exportInvoicePdf } from '../components/orders/invoiceExport';
+import { exportInvoiceExcel, exportInvoicePdf, printInvoice } from '../components/orders/invoiceExport';
 import { INVOICE_PAPERS, layoutInvoice, recommendInvoicePaper } from '../components/orders/invoiceLayout';
 import { nextInvoiceNumber } from '../components/orders/invoiceNumberPreview';
 import { INVOICE_BUSINESS, formatInvoiceDate } from '../components/orders/invoiceIdentity';
@@ -153,15 +153,33 @@ export function OrdersScreen({ navigation, route }) {
     let exported = false;
     try {
       const balance = balances.find(item => item.orderId === order.id);
+      if (format === 'print') {
+        await printInvoice(order, products, paper);
+        if (!order.printed) confirmAction({
+          title: 'Confirm printing',
+          message: 'Did you submit this invoice to the printer? If you cancelled the print dialog, dismiss this confirmation to keep it Not Printed.',
+          confirmLabel: 'Mark as Printed',
+          onConfirm: async () => {
+            try {
+              await markInvoicePrinted(order.id);
+              setDetailOrder(current => current?.id === order.id ? { ...current, printed: true } : current);
+            } catch (error) {
+              showAppAlert('Printing status not saved', error?.message || 'Please refresh and try again.');
+            }
+          },
+        });
+        return;
+      }
       if (format === 'pdf') await exportInvoicePdf(order, balance, products, paper);
       else await exportInvoiceExcel(order, balance, products);
       exported = true;
       if (!order.printed) await markInvoicePrinted(order.id);
       setDetailOrder(current => current?.id === order.id ? { ...current, printed: true } : current);
     } catch (error) {
-      console.error('Invoice export failed:', error);
+      console.error(format === 'print' ? 'Invoice printing failed:' : 'Invoice export failed:', error);
       const message = error?.message || 'Could not create this invoice file. Please try again.';
       if (exported) showAppAlert('Export completed', `The file was exported, but printing status could not be confirmed. ${message}`);
+      else if (format === 'print') showAppAlert('Print failed', message);
       else if (Platform.OS === 'web') globalThis.alert?.(`Export failed: ${message}`);
       else Alert.alert('Export failed', message);
     } finally {
@@ -354,6 +372,7 @@ export function OrdersScreen({ navigation, route }) {
         exporting={exporting}
         onExportPdf={paper => exportInvoice('pdf', detailOrder, paper)}
         onExportExcel={() => exportInvoice('excel', detailOrder)}
+        onPrint={paper => exportInvoice('print', detailOrder, paper)}
         onClose={() => setDetailOrder(null)}
         onEdit={() => {
           if (!detailOrder) return;
@@ -992,7 +1011,7 @@ function PrintedBadge({ printed }) {
   </View>;
 }
 
-function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDelivered, onCancel, onExportPdf, onExportExcel, exporting, width }) {
+function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDelivered, onCancel, onExportPdf, onExportExcel, onPrint, exporting, width }) {
   const recommended = useMemo(() => order ? recommendInvoicePaper(order, products) : 'small', [order, products]);
   const [paper, setPaper] = useState(recommended);
   const [paperExpanded, setPaperExpanded] = useState(false);
@@ -1087,7 +1106,7 @@ function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDeliv
           {paperExpanded && <View style={styles.invoiceStatusBadges}>{Object.entries(INVOICE_PAPERS).map(([key, option]) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={`Paper size: ${option.label}`} accessibilityState={{ selected: paper === key }} onPress={() => { setPaper(key); setPaperExpanded(false); }} style={[styles.paperDropdown, paper === key && styles.paperOptionSelected]}><Text style={[styles.footerOutlineText, paper === key && styles.paperOptionLabelSelected]}>{option.label}</Text></Pressable>)}</View>}
           {!paperFit && <Text style={styles.paperWarning}>This invoice cannot fit on the selected paper. Choose a larger size or review the characters in the invoice.</Text>}
         </View>
-        <View style={styles.invoiceExportActions}>
+        <View style={[styles.invoiceExportActions, width < 500 && styles.invoiceExportActionsCompact]}>
           <Pressable onPress={() => onExportPdf(paper)} disabled={Boolean(exporting) || !paperFit} accessibilityRole="button" accessibilityLabel={`Export ${invoiceNumber} as PDF`} style={({ pressed }) => [styles.invoiceExportButton, pressed && styles.pressed, exporting && styles.exportDisabled]}>
             <MaterialIcons name="picture-as-pdf" size={19} color={theme.colors.primary} accessible={false} />
             <Text style={styles.invoiceExportLabel}>{exporting === 'pdf' ? 'Preparing…' : 'Export PDF'}</Text>
@@ -1095,6 +1114,10 @@ function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDeliv
           <Pressable onPress={onExportExcel} disabled={Boolean(exporting)} accessibilityRole="button" accessibilityLabel={`Export ${invoiceNumber} as Excel`} style={({ pressed }) => [styles.invoiceExportButton, pressed && styles.pressed, exporting && styles.exportDisabled]}>
             <MaterialIcons name="table-chart" size={19} color={theme.colors.primary} accessible={false} />
             <Text style={styles.invoiceExportLabel}>{exporting === 'excel' ? 'Preparing…' : 'Export Excel'}</Text>
+          </Pressable>
+          <Pressable onPress={() => onPrint(paper)} disabled={Boolean(exporting) || !paperFit} accessibilityRole="button" accessibilityLabel={`Print ${invoiceNumber}`} style={({ pressed }) => [styles.invoiceExportButton, styles.invoicePrintButton, width < 500 && styles.invoicePrintButtonCompact, pressed && styles.pressed, (exporting || !paperFit) && styles.exportDisabled]}>
+            <MaterialIcons name="print" size={19} color={theme.colors.onPrimary} accessible={false} />
+            <Text style={styles.invoicePrintLabel}>{exporting === 'print' ? 'Preparing…' : 'Print Invoice'}</Text>
           </Pressable>
         </View>
         {order.lifecycleStatus !== 'cancelled' ? (
@@ -1337,6 +1360,10 @@ const styles = StyleSheet.create({
   invoiceDetailsFooter: { gap: theme.spacing.sm, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },
   invoiceManagementActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: theme.spacing.sm },
   invoiceExportActions: { flexDirection: 'row', gap: theme.spacing.sm },
+  invoiceExportActionsCompact: { flexWrap: 'wrap' },
+  invoicePrintButton: { backgroundColor: theme.colors.primary },
+  invoicePrintButtonCompact: { flexBasis: '100%' },
+  invoicePrintLabel: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   invoiceExportButton: { minHeight: 48, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.xs, paddingHorizontal: theme.spacing.sm, borderRadius: 9, backgroundColor: theme.colors.primarySoft },
   invoiceExportLabel: { color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   exportDisabled: { opacity: 0.6 },

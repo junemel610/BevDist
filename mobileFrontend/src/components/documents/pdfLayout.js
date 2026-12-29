@@ -75,3 +75,18 @@ export function onePagePdf(layout) {
   pdf += `xref\n0 ${offsets.length}\n0000000000 65535 f \n${offsets.slice(1).map(v => `${String(v).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return pdf;
 }
+
+// Print the same measured commands at their original point coordinates. The browser
+// can print this isolated page without relying on its embedded PDF viewer.
+const escapeXml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+export function onePagePrintHtml({ width, height, commands }) {
+  const content = commands.map(command => {
+    if (command.kind === 'line') return `<line x1="${number(command.x)}" x2="${number(command.x2)}" y1="${number(command.y)}" y2="${number(command.y)}" stroke="black" stroke-width="0.4"/>`;
+    const { text, size, bold: isBold, align, x, y } = command;
+    const measured = textWidth(text, size, isBold);
+    const left = x - (align === 'right' ? measured : align === 'center' ? measured / 2 : 0);
+    if (!measured) return '';
+    return `<text x="${number(left)}" y="${number(y)}" font-size="${number(size)}" font-weight="${isBold ? 'bold' : 'normal'}" textLength="${number(measured)}" lengthAdjust="spacingAndGlyphs">${escapeXml(textValue(text))}</text>`;
+  }).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Invoice</title><style>@page { size: ${width}pt ${height}pt; margin: 0; } html, body { margin: 0; padding: 0; width: ${width}pt; height: ${height}pt; } svg { display: block; }</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="${width}pt" height="${height}pt" viewBox="0 0 ${width} ${height}" font-family="Arial, Helvetica, sans-serif" fill="black">${content}</svg></body></html>`;
+}
