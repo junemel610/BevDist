@@ -23,7 +23,8 @@ import theme from '../styles/theme';
 import { casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack } from '../components/inventory/inventoryUtils';
 import { CASE_PACKS, casePackDisplay, casePacksForProduct } from '../components/orders/casePacks';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
-import { confirmAction } from '../utils/confirmAction';
+import { confirmAction, showAppAlert } from '../utils/confirmAction';
+import { exportInventorySummary } from '../components/inventory/inventoryExport';
 import { PaginationControls, PAGE_SIZE } from '../components/ui/PaginationControls';
 
 const FILTERS = [
@@ -63,6 +64,7 @@ export function InventoryScreen({ navigation, route }) {
   const [stockReason, setStockReason] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
+  const [exportingSummary, setExportingSummary] = useState(false);
   const [returnToInvoice, setReturnToInvoice] = useState(false);
   const { width } = useWindowDimensions();
   const compact = width < 370;
@@ -72,6 +74,14 @@ export function InventoryScreen({ navigation, route }) {
     const timeout = setTimeout(() => setToast(''), 6500);
     return () => clearTimeout(timeout);
   }, [toast]);
+
+  const exportSummary = async () => {
+    if (exportingSummary) return;
+    setExportingSummary(true);
+    try { await exportInventorySummary(products); }
+    catch (error) { showAppAlert('Inventory summary failed', error.message || 'Could not export inventory summary.'); }
+    finally { setExportingSummary(false); }
+  };
 
   const suppliers = useMemo(() => ['All', ...new Set(products.map(product => product.supplier))], [products]);
   const counts = useMemo(() => products.reduce((result, product) => {
@@ -249,10 +259,16 @@ export function InventoryScreen({ navigation, route }) {
                 <Text accessibilityRole="header" style={styles.title}>Inventory</Text>
                 <Text style={styles.subtitle}>{products.length} products tracked</Text>
               </View>
+              <View style={styles.headerActions}>
+                <Pressable onPress={exportSummary} disabled={exportingSummary} accessibilityRole="button" accessibilityLabel="Inventory Summary" style={({ pressed }) => [styles.addButton, styles.headerActionButton, pressed && styles.pressed]}>
+                  <MaterialIcons name="picture-as-pdf" size={19} color={theme.colors.primary} accessible={false} />
+                  <Text style={[styles.addButtonLabel, styles.headerActionText]}>{exportingSummary ? 'Preparing…' : 'Inventory Summary'}</Text>
+                </Pressable>
               <Pressable onPress={() => { setReturnToInvoice(false); startAdding(); }} accessibilityRole="button" style={({ pressed }) => [styles.addButton, styles.headerActionButton, pressed && styles.pressed]}>
                 <MaterialIcons name="add" size={19} color={theme.colors.primary} accessible={false} />
                 <Text style={[styles.addButtonLabel, styles.headerActionText]}>Add product</Text>
               </Pressable>
+              </View>
             </View>
             <View style={styles.summary}>
               <SummaryCount count={counts.healthy} label="In stock" color={theme.colors.success} />
@@ -567,8 +583,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   listContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing.xl },
   headerContent: { marginBottom: theme.spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
   heading: { flex: 1 },
+  headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, alignItems: 'center' },
   addButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: theme.spacing.md, borderRadius: 10, backgroundColor: theme.colors.primary },
   addButtonLabel: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
