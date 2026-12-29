@@ -39,8 +39,8 @@ test('PDF downloads a single invoice page with the selected dimensions, then per
   await testInfo.attach('Invoice PDF', { body: Buffer.from(pdf), contentType: 'application/pdf' });
 });
 
-test('inventory summary downloads one Letter-sized PDF', async ({ page, request }) => {
-  await business(request);
+test('inventory summary downloads one Letter-sized PDF with supplier and table headings', async ({ page, request }) => {
+  const data = await business(request);
   await signIn(page);
   await page.getByRole('tab', { name: 'Inventory' }).click();
   const waiting = page.waitForEvent('download');
@@ -49,6 +49,7 @@ test('inventory summary downloads one Letter-sized PDF', async ({ page, request 
   const pdf = await fs.readFile(await download.path(), 'ascii');
   expect(pdf).toContain('/MediaBox [0 0 612 792]');
   expect(pdf).toContain('/Count 1');
+  for (const text of [data.supplierName, data.product.name, 'Product', 'Quantity']) expect(pdf).toContain(Buffer.from(text).toString('hex').toUpperCase());
 });
 
 
