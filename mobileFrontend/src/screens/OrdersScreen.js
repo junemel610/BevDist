@@ -1063,7 +1063,7 @@ function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDeliv
             <View style={styles.paperSelectionCopy}>
               <Text style={styles.paperLabel}>Prepare paper size</Text>
               <Text style={styles.paperName}>{INVOICE_PAPERS[paper].label}</Text>
-              <Text style={styles.infoSecondary}>{INVOICE_PAPERS[paper].dimensions}</Text>
+              <Text style={styles.infoSecondary}>{INVOICE_PAPERS[paper].dimensions} · Portrait</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Change invoice paper size" accessibilityState={{ expanded: paperExpanded }} disabled={Boolean(exporting)} onPress={() => setPaperExpanded(value => !value)} style={styles.paperDropdown}>
               <Text style={styles.footerOutlineText}>{INVOICE_PAPERS[paper].label}</Text>

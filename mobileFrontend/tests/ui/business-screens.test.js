@@ -483,8 +483,10 @@ test('zero-stock products can be deleted only after explicit confirmation', asyn
 test('invoice preview routes PDF and Excel actions to the selected invoice exporter', async () => {
   await invoiceScreen();
   await userEvent.press(screen.getByRole('button', { name: /View details/ }));
+  expect(screen.getByText('2.75 × 4.25 in · Portrait')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Change invoice paper size' }));
   await userEvent.press(screen.getByRole('button', { name: 'Paper size: Medium' }));
+  expect(screen.getByText('3.75 × 4.25 in · Portrait')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: 'Export INV-001 as PDF' }));
   expect(exportInvoicePdf).toHaveBeenCalledWith(expect.objectContaining({ id: 'invoice-1' }), expect.objectContaining({ orderId: 'invoice-1' }), app.products, 'medium');
   expect(app.markInvoicePrinted).toHaveBeenCalledWith('invoice-1');
