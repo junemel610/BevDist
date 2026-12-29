@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from '@redoper1/xlsx-js-style';
-import { invoiceHtml, invoiceWorkbook } from '../src/components/orders/invoiceDocuments.js';
+import { invoiceWorkbook } from '../src/components/orders/invoiceDocuments.js';
+import { invoicePdf, layoutInvoice, invoicePrintRows, INVOICE_PAPERS, shortInvoiceNumber } from '../src/components/orders/invoiceLayout.js';
+import { textWidth } from '../src/components/documents/pdfLayout.js';
 
 const order = {
   invoiceNumber: 'INV-TEST', date: '2026-10-24', customer: { name: 'Store <One>', address: 'Street', contact: '09123456789' },
@@ -11,31 +13,43 @@ const order = {
 };
 const invoice = { invoiceNumber: order.invoiceNumber, amountPaid: 50, remainingBalance: 140, status: 'partial' };
 
-test('PDF uses the paper invoice layout and escapes customer and return labels', () => {
-  const html = invoiceHtml(order, invoice);
-  assert.ok(html.includes('A &lt;empty&gt; &amp; crates'));
-  assert.ok(!html.includes('A <empty>'));
-  assert.ok(html.includes('Store &lt;One&gt;'));
-  assert.match(html, /Mila&#39;s Store/);
-  assert.match(html, /\.business[^}]*text-align:center/);
-  assert.match(html, /737 San Diego St/);
-  assert.match(html, /Sampaloc, Manila, 1008/);
-  assert.match(html, /CP 09569569553, TEL: 856-70568/);
-  assert.match(html, /INV:<\/span><span class="meta-line">INV-TEST/);
-  assert.match(html, /Date:<\/span><span class="meta-line date-line">Oct 24, 2026/);
-  assert.match(html, /Name:/);
-  assert.match(html, /Address:/);
-  assert.match(html, /Contact \/ Tel No:/);
-  assert.ok(html.indexOf('Address:</span>') < html.indexOf('Name:</span>'));
-  assert.ok(html.indexOf('Name:</span>') < html.indexOf('Contact / Tel No:</span>'));
-  assert.match(html, /customer-primary-name[^>]*><span>Name:<\/span><span class="fill-line">Street<\/span>/);
-  assert.match(html, /<th>Product<\/th><th>QTY<\/th><th>PRICE<\/th>/);
-  assert.match(html, /Return: A &lt;empty&gt; &amp; crates<span class="subline">₱20\.00 per case/);
-  assert.match(html, /−₱10\.00/);
-  assert.match(html, /Product subtotal<\/span><span>₱200\.00/);
-  assert.match(html, /GRAND TOTAL<\/span><span>₱190\.00/);
-  assert.match(html, /Payments and credit applied<\/span><span>−₱50\.00/);
-  assert.match(html, /Remaining balance<\/span><span>₱140\.00/);
+test('PDF retains exact margins, shortened ID, address, product names and final total', () => {
+  const data = { ...order, invoiceNumber: 'INV-20261024-0001' };
+  const layout = layoutInvoice(data, 'medium');
+  const texts = layout.commands.map(c => c.text).filter(Boolean);
+  assert.equal(layout.fontSize, 14.4);
+  assert.ok(texts.includes('INV-0001'));
+  assert.ok(texts.includes('Store <One>'));
+  assert.ok(texts.includes('Beverage'));
+  assert.ok(texts.includes('Deposit/Returns'));
+  assert.ok(texts.includes('-10'));
+  assert.equal(texts.at(-1), '190');
+  assert.ok(!texts.includes('Paid') && !texts.includes('Remaining balance'));
+  assert.match(invoicePdf(data, 'medium'), /\/MediaBox \[0 0 306 270\]/);
+  assert.equal(shortInvoiceNumber('INV-102026-00000001'), 'INV-00000001');
+});
+
+test('all adjustment combinations fit maximum samples within exact margins and use measured font sizing', () => {
+  for (const [paper, count] of [['small', 6], ['medium', 10], ['large', 24]]) {
+    for (let mask = 0; mask < 8; mask++) {
+      const data = { ...order, customer: { name: 'Long Store Address' }, items: Array.from({length:count}, (_, i) => ({productName: `C/R/S/ZXL ${i + 1}`, quantity: 2, casePrice: 100})), containerDepositTotal: mask & 1 ? 200 : 0, containerRefundTotal: mask & 2 ? 100 : 0, previousBalanceTotal: mask & 4 ? 500 : 0, grandTotal: count * 200 + (mask & 1 ? 200 : 0) - (mask & 2 ? 100 : 0) + (mask & 4 ? 500 : 0) };
+      const result = layoutInvoice(data, paper);
+      assert.ok(result, `${paper} mask ${mask}`);
+      assert.ok(result.fontSize <= 14.4 && result.fontSize >= 8);
+      assert.ok(result.contentBottom <= INVOICE_PAPERS[paper].height - 54 + 1e-6);
+      for (const cmd of result.commands.filter(c => c.kind === 'text')) {
+        const w = textWidth(cmd.text, cmd.size, cmd.bold);
+        const left = cmd.x - (cmd.align === 'right' ? w : cmd.align === 'center' ? w / 2 : 0);
+        assert.ok(left >= 18 - 1e-6 && left + w <= 252 + 1e-6, cmd.text);
+      }
+      assert.equal(invoicePrintRows(data).rows.length, count);
+      assert.equal(invoicePrintRows(data).extra.length, Number(Boolean(mask & 3)) + Number(Boolean(mask & 4)));
+      assert.equal(result.commands.at(-1).text, invoicePrintRows(data).total);
+      assert.match(invoicePdf(data, paper), /\/Count 1/);
+    }
+  }
+  assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'small').fontSize, 14.4);
+  assert.throws(() => invoicePdf({ ...order, items: Array.from({length: 120}, () => order.items[0]) }, 'small'), /cannot fit/);
 });
 
 test('styled Excel serializes return lines, numeric deductions, totals, and valid summary merges', () => {
@@ -63,19 +77,14 @@ test('invoice exports show deposits as additions to the invoice total', () => {
     containerRefundTotal: 0,
     grandTotal: 225,
   };
-  const html = invoiceHtml(depositOrder, { ...invoice, remainingBalance: 175 });
-  assert.match(html, /Deposit: Bottle crate<span class="subline">₱50\.00 per case/);
-  assert.match(html, /\+₱25\.00/);
-  assert.match(html, /GRAND TOTAL<\/span><span>₱225\.00/);
+  assert.deepEqual(invoicePrintRows(depositOrder).extra, [{ label: 'Deposit/Returns', amount: '+25' }]);
   const rows = XLSX.utils.sheet_to_json(invoiceWorkbook(depositOrder, invoice).Sheets.Invoice, { header: 1 });
   assert.equal(rows.find(row => row[0] === 'Deposits added')[3], 25);
   assert.equal(rows.find(row => row[0] === 'GRAND TOTAL')[3], 225);
 });
 
 test('PDF and Excel use the same store identity, invoice details, and three-column invoice layout', () => {
-  const html = invoiceHtml(order, invoice);
   const rows = XLSX.utils.sheet_to_json(invoiceWorkbook(order, invoice).Sheets.Invoice, { header: 1 });
-  assert.match(html, /Mila&#39;s Store/);
   assert.equal(rows[0][0], "Mila's Store");
   assert.equal(rows[1][0], '737 San Diego St');
   assert.equal(rows[2][0], 'Sampaloc, Manila, 1008');
@@ -85,7 +94,6 @@ test('PDF and Excel use the same store identity, invoice details, and three-colu
     ['Contact / Tel No:', '09123456789'],
   ]);
   assert.deepEqual(rows[12], ['Product', '', 'QTY', 'PRICE']);
-  assert.match(html, /<th>Product<\/th><th>QTY<\/th><th>PRICE<\/th>/);
 });
 
 test('PDF and Excel group supplier lines for every invoice status without changing totals', () => {
@@ -94,9 +102,7 @@ test('PDF and Excel group supplier lines for every invoice status without changi
   for (const status of ['unpaid', 'partial', 'paid', 'transferred', 'cancelled']) {
     const data = { ...order, items };
     const summary = { ...invoice, status };
-    const html = invoiceHtml(data, summary, products);
-    assert.ok(html.indexOf('Custom c') < html.indexOf('Custom p'));
-    assert.ok(html.indexOf('Custom p') < html.indexOf('Custom m'));
+    assert.deepEqual(invoicePrintRows(data, products).rows.map(row => row.label), ['Custom c', 'Custom p', 'Custom m']);
     const rows = XLSX.utils.sheet_to_json(invoiceWorkbook(data, summary, products).Sheets.Invoice, { header: 1 });
     assert.deepEqual(rows.filter(row => String(row[0]).startsWith('Custom ')).map(row => row[0].split('\n')[0]), ['Custom c', 'Custom p', 'Custom m']);
     assert.equal(rows.find(row => row[0] === 'GRAND TOTAL')[3], order.grandTotal);

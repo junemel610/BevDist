@@ -32,6 +32,7 @@ import { groupOpenCustomerBalances } from '../components/balances/customerAccoun
 import theme from '../styles/theme';
 import { confirmAction, showAppAlert } from '../utils/confirmAction';
 import { exportInvoiceExcel, exportInvoicePdf } from '../components/orders/invoiceExport';
+import { INVOICE_PAPERS, layoutInvoice, recommendInvoicePaper } from '../components/orders/invoiceLayout';
 import { nextInvoiceNumber } from '../components/orders/invoiceNumberPreview';
 import { INVOICE_BUSINESS, formatInvoiceDate } from '../components/orders/invoiceIdentity';
 import { PaginationControls, PAGE_SIZE } from '../components/ui/PaginationControls';
@@ -87,9 +88,10 @@ function invoicePeriodRange(period, today) {
 }
 
 export function OrdersScreen({ navigation, route }) {
-  const { orders, balances, products, customers, saveCustomer, createOrder, editPendingInvoice, updateOrderStatus, getAvailableStock } = useApp();
+  const { orders, balances, products, customers, saveCustomer, createOrder, editPendingInvoice, updateOrderStatus, markInvoicePrinted, getAvailableStock } = useApp();
   const [activeFilter, setActiveFilter] = useState('all');
   const [dispatchFilter, setDispatchFilter] = useState('all');
+  const [printingFilter, setPrintingFilter] = useState('all');
   const [dateFilter, setDateFilter] = useState('all');
   const [dateStart, setDateStart] = useState('');
   const [dateEnd, setDateEnd] = useState('');
@@ -123,7 +125,10 @@ export function OrdersScreen({ navigation, route }) {
     if (!invoiceId) return;
     const invoice = orders.find(order => order.id === invoiceId);
     if (!invoice) return;
+    // The navigation parameter is an external request to open an invoice and reset filters.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setActiveFilter('all');
+    setPrintingFilter('all');
     setDateFilter('all');
     setSearch('');
     setDetailOrder(invoice);
@@ -142,17 +147,22 @@ export function OrdersScreen({ navigation, route }) {
     setSelectedCustomer(null);
     navigation.setParams({ openCreateInvoiceToken: undefined });
   };
-  const exportInvoice = async (format, order) => {
+  const exportInvoice = async (format, order, paper) => {
     if (!order) return;
     setExporting(format);
+    let exported = false;
     try {
       const balance = balances.find(item => item.orderId === order.id);
-      if (format === 'pdf') await exportInvoicePdf(order, balance, products);
+      if (format === 'pdf') await exportInvoicePdf(order, balance, products, paper);
       else await exportInvoiceExcel(order, balance, products);
+      exported = true;
+      if (!order.printed) await markInvoicePrinted(order.id);
+      setDetailOrder(current => current?.id === order.id ? { ...current, printed: true } : current);
     } catch (error) {
       console.error('Invoice export failed:', error);
       const message = error?.message || 'Could not create this invoice file. Please try again.';
-      if (Platform.OS === 'web') globalThis.alert?.(`Export failed: ${message}`);
+      if (exported) showAppAlert('Export completed', `The file was exported, but printing status could not be confirmed. ${message}`);
+      else if (Platform.OS === 'web') globalThis.alert?.(`Export failed: ${message}`);
       else Alert.alert('Export failed', message);
     } finally {
       setExporting('');
@@ -182,6 +192,7 @@ export function OrdersScreen({ navigation, route }) {
       || (activeFilter === 'paid' && ['paid', 'transferred'].includes(order.status))
       || order.status === activeFilter)
     .filter(order => activeFilter !== 'outstanding' || dispatchFilter === 'all' || order.deliveryStatus === dispatchFilter)
+    .filter(order => printingFilter === 'all' || Boolean(order.printed) === (printingFilter === 'printed'))
     .filter(order => {
       const query = search.trim().toLocaleLowerCase();
       return !query || order.invoiceNumber.toLocaleLowerCase().includes(query)
@@ -189,7 +200,7 @@ export function OrdersScreen({ navigation, route }) {
     })
     .filter(order => !selectedDateRange || ((!selectedDateRange[0] || order.date >= selectedDateRange[0]) && order.date <= selectedDateRange[1]))
     .slice()
-    .sort((a, b) => b.date.localeCompare(a.date)), [orders, invoiceFor, activeFilter, dispatchFilter, search, selectedDateRange]);
+    .sort((a, b) => b.date.localeCompare(a.date)), [orders, invoiceFor, activeFilter, dispatchFilter, printingFilter, search, selectedDateRange]);
   const pageCount = Math.max(1, Math.ceil(visibleOrders.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
   const pagedOrders = visibleOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -301,6 +312,18 @@ export function OrdersScreen({ navigation, route }) {
                 })}
               </ScrollView>
             </View>}
+            <Text style={styles.filterGroupLabel}>Printing status</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList} accessibilityLabel="Filter invoices by printing status">
+              {[{ key: 'all', label: 'All' }, { key: 'printed', label: 'Printed' }, { key: 'notPrinted', label: 'Not Printed' }].map(filter => {
+                const selected = printingFilter === filter.key;
+                const count = dateScopedOrders.filter(order => filter.key === 'all' || Boolean(order.printed) === (filter.key === 'printed')).length;
+                return <Pressable key={filter.key} onPress={() => changePageFilter(setPrintingFilter)(filter.key)} accessibilityRole="button" accessibilityLabel={`Printing status: ${filter.label}`} accessibilityState={{ selected }} {...(Platform.OS === 'web' ? { 'aria-pressed': selected } : {})} style={({ pressed }) => [styles.filterChip, selected && styles.filterChipSelected, pressed && styles.pressed]}>
+                  {selected && <MaterialIcons name="check" size={15} color={theme.colors.onPrimary} accessible={false} />}
+                  <Text style={[styles.filterLabel, selected && styles.filterLabelSelected]}>{filter.label}</Text>
+                  <Text style={[styles.filterCount, selected && styles.filterCountSelected]}>{count}</Text>
+                </Pressable>;
+              })}
+            </ScrollView>
           </View>
         )}
         renderItem={({ item }) => (
@@ -324,11 +347,12 @@ export function OrdersScreen({ navigation, route }) {
       />
 
       <OrderDetailModal
+        key={detailOrder?.id || 'closed'}
         order={detailOrder}
         products={products}
         width={width}
         exporting={exporting}
-        onExportPdf={() => exportInvoice('pdf', detailOrder)}
+        onExportPdf={paper => exportInvoice('pdf', detailOrder, paper)}
         onExportExcel={() => exportInvoice('excel', detailOrder)}
         onClose={() => setDetailOrder(null)}
         onEdit={() => {
@@ -563,7 +587,7 @@ function OrderCard({ order, compact, onView }) {
         <View style={styles.customerBlock}>
           <Text style={styles.customerName} numberOfLines={1}>{order.customer.name}</Text>
           <Text style={styles.customerContact} numberOfLines={1}>{order.customer.contact}</Text>
-          <DeliveryBadge order={order} />
+          <View style={styles.invoiceStatusBadges}><DeliveryBadge order={order} /><PrintedBadge printed={order.printed} /></View>
           <Text style={styles.itemMeta}>{caseCount === null ? `${order.items.length} ${order.items.length === 1 ? 'item' : 'items'}` : `${formatCaseQuantity(caseCount)} ${caseCount === 1 ? 'case' : 'cases'}`}</Text>
         </View>
         <View style={styles.totalBlock}>
@@ -961,7 +985,21 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
   );
 }
 
+function PrintedBadge({ printed }) {
+  return <View style={[styles.printedBadge, { backgroundColor: printed ? theme.colors.successSoft : theme.colors.surfaceMuted }]}>
+    <MaterialIcons name="print" size={16} color={printed ? theme.colors.success : theme.colors.textLight} accessible={false} />
+    <Text style={[styles.printedBadgeLabel, { color: printed ? theme.colors.success : theme.colors.textLight }]}>{printed ? 'Printed' : 'Not Printed'}</Text>
+  </View>;
+}
+
 function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDelivered, onCancel, onExportPdf, onExportExcel, exporting, width }) {
+  const recommended = useMemo(() => order ? recommendInvoicePaper(order, products) : 'small', [order, products]);
+  const [paper, setPaper] = useState(recommended);
+  const [paperExpanded, setPaperExpanded] = useState(false);
+  const paperFit = useMemo(() => {
+    if (!order) return true;
+    try { return Boolean(layoutInvoice(order, paper, products)); } catch { return false; }
+  }, [order, paper, products]);
   if (!order) return null;
   const status = STATUS[order.status] ?? STATUS.unpaid;
   const invoiceNumber = order.invoiceNumber;
@@ -1024,7 +1062,7 @@ function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDeliv
           <SummaryLine label="Remaining balance" value={formatPeso(order.remainingBalance)} valueColor={order.remainingBalance > 0 ? theme.colors.danger : theme.colors.success} />
         </View>
 
-        <DeliveryBadge order={order} />
+        <View style={styles.invoiceStatusBadges}><DeliveryBadge order={order} /><PrintedBadge printed={order.printed} /></View>
         <View style={styles.invoiceStatusNote}>
           <MaterialIcons name={status.icon} size={17} color={status.color} accessible={false} />
           <Text style={[styles.invoiceStatusText, { color: status.color }]}>Payment status: {status.label}</Text>
@@ -1034,8 +1072,23 @@ function OrderDetailModal({ onPay, order, products, onClose, onEdit, onMarkDeliv
         {order.status !== 'cancelled' && order.remainingBalance > 0 && (order.deliveryStatus === 'delivered'
           ? <Pressable onPress={onPay} accessibilityRole="button" style={[styles.footerButton, { backgroundColor: theme.colors.primary }]}><Text style={styles.paymentActionLabel}>Record payment</Text></Pressable>
           : <Text style={styles.infoSecondary}>Dispatch this invoice before recording payment.</Text>)}
+        <View style={styles.paperSelection}>
+          <View style={styles.paperSelectionRow}>
+            <View style={styles.paperSelectionCopy}>
+              <Text style={styles.paperLabel}>Prepare paper size</Text>
+              <Text style={styles.paperName}>{INVOICE_PAPERS[paper].label}</Text>
+              <Text style={styles.infoSecondary}>{INVOICE_PAPERS[paper].dimensions}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Change invoice paper size" accessibilityState={{ expanded: paperExpanded }} disabled={Boolean(exporting)} onPress={() => setPaperExpanded(value => !value)} style={styles.paperDropdown}>
+              <Text style={styles.footerOutlineText}>{INVOICE_PAPERS[paper].label}</Text>
+              <MaterialIcons name={paperExpanded ? 'expand-less' : 'expand-more'} size={20} color={theme.colors.primary} accessible={false} />
+            </Pressable>
+          </View>
+          {paperExpanded && <View style={styles.invoiceStatusBadges}>{Object.entries(INVOICE_PAPERS).map(([key, option]) => <Pressable key={key} accessibilityRole="button" accessibilityLabel={`Paper size: ${option.label}`} accessibilityState={{ selected: paper === key }} onPress={() => { setPaper(key); setPaperExpanded(false); }} style={[styles.paperDropdown, paper === key && styles.paperOptionSelected]}><Text style={[styles.footerOutlineText, paper === key && styles.paperOptionLabelSelected]}>{option.label}</Text></Pressable>)}</View>}
+          {!paperFit && <Text style={styles.paperWarning}>This invoice cannot fit on the selected paper. Choose a larger size or review the characters in the invoice.</Text>}
+        </View>
         <View style={styles.invoiceExportActions}>
-          <Pressable onPress={onExportPdf} disabled={Boolean(exporting)} accessibilityRole="button" accessibilityLabel={`Export ${invoiceNumber} as PDF`} style={({ pressed }) => [styles.invoiceExportButton, pressed && styles.pressed, exporting && styles.exportDisabled]}>
+          <Pressable onPress={() => onExportPdf(paper)} disabled={Boolean(exporting) || !paperFit} accessibilityRole="button" accessibilityLabel={`Export ${invoiceNumber} as PDF`} style={({ pressed }) => [styles.invoiceExportButton, pressed && styles.pressed, exporting && styles.exportDisabled]}>
             <MaterialIcons name="picture-as-pdf" size={19} color={theme.colors.primary} accessible={false} />
             <Text style={styles.invoiceExportLabel}>{exporting === 'pdf' ? 'Preparing…' : 'Export PDF'}</Text>
           </Pressable>
@@ -1268,6 +1321,18 @@ const styles = StyleSheet.create({
   grandTotalLabel: { fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.bold, color: theme.colors.text },
   grandTotalValue: { fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.bold, color: theme.colors.primary },
   modalFooter: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: theme.spacing.sm, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },
+  invoiceStatusBadges: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.xs },
+  printedBadge: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 8, borderRadius: 7 },
+  printedBadgeLabel: { fontSize: 14, fontWeight: '600' },
+  paperSelection: { padding: theme.spacing.sm, backgroundColor: theme.colors.primarySoft, borderRadius: 9, gap: theme.spacing.xs },
+  paperSelectionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },
+  paperSelectionCopy: { flexGrow: 1, flexShrink: 1, minWidth: 130, gap: 2 },
+  paperLabel: { color: theme.colors.primary, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.medium },
+  paperName: { color: theme.colors.primary, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },
+  paperDropdown: { minHeight: 44, minWidth: 100, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.xs, paddingHorizontal: theme.spacing.sm, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 9 },
+  paperOptionSelected: { backgroundColor: theme.colors.primary, borderColor: theme.colors.primary },
+  paperOptionLabelSelected: { color: theme.colors.onPrimary },
+  paperWarning: { color: theme.colors.warning, fontSize: theme.fontSize.xs },
   invoiceDetailsPanel: { maxWidth: 980 },
   invoiceDetailsFooter: { gap: theme.spacing.sm, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },
   invoiceManagementActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: theme.spacing.sm },
