@@ -20,6 +20,7 @@ import { stockNotice } from '../components/inventory/stockNotice';
 import { FeedbackToast } from '../components/FeedbackToast';
 import { useApp } from '../context/AppContext';
 import theme from '../styles/theme';
+import { PageHeader, PageHeaderAction } from '../components/ui/PageHeader';
 import { casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack } from '../components/inventory/inventoryUtils';
 import { CASE_PACKS, casePackDisplay, casePacksForProduct } from '../components/orders/casePacks';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
@@ -247,6 +248,10 @@ export function InventoryScreen({ navigation, route }) {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title="Inventory" subtitle={`${products.length} products tracked`}>
+        <PageHeaderAction icon="picture-as-pdf" label={exportingSummary ? 'Preparing…' : 'Inventory Summary'} accessibilityLabel="Inventory Summary" disabled={exportingSummary} busy={exportingSummary} onPress={exportSummary} />
+        <PageHeaderAction icon="add" label="Add product" onPress={() => { setReturnToInvoice(false); startAdding(); }} />
+      </PageHeader>
       <FlatList
         data={pagedProducts}
         keyExtractor={item => item.id}
@@ -254,22 +259,6 @@ export function InventoryScreen({ navigation, route }) {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={(
           <View style={styles.headerContent}>
-            <View style={[styles.titleRow, styles.pageHeadingBand]}>
-              <View style={styles.heading}>
-                <Text accessibilityRole="header" style={styles.title}>Inventory</Text>
-                <Text style={styles.subtitle}>{products.length} products tracked</Text>
-              </View>
-              <View style={styles.headerActions}>
-                <Pressable onPress={exportSummary} disabled={exportingSummary} accessibilityRole="button" accessibilityLabel="Inventory Summary" style={({ pressed }) => [styles.addButton, styles.headerActionButton, pressed && styles.pressed]}>
-                  <MaterialIcons name="picture-as-pdf" size={19} color={theme.colors.primary} accessible={false} />
-                  <Text style={[styles.addButtonLabel, styles.headerActionText]}>{exportingSummary ? 'Preparing…' : 'Inventory Summary'}</Text>
-                </Pressable>
-              <Pressable onPress={() => { setReturnToInvoice(false); startAdding(); }} accessibilityRole="button" style={({ pressed }) => [styles.addButton, styles.headerActionButton, pressed && styles.pressed]}>
-                <MaterialIcons name="add" size={19} color={theme.colors.primary} accessible={false} />
-                <Text style={[styles.addButtonLabel, styles.headerActionText]}>Add product</Text>
-              </Pressable>
-              </View>
-            </View>
             <View style={styles.summary}>
               <SummaryCount count={counts.healthy} label="In stock" color={theme.colors.success} />
               <SummaryCount count={counts.low} label="Low stock" color={theme.colors.warning} />
@@ -583,16 +572,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   listContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing.xl },
   headerContent: { marginBottom: theme.spacing.md },
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
-  heading: { flex: 1 },
-  headerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, alignItems: 'center' },
-  addButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: theme.spacing.md, borderRadius: 10, backgroundColor: theme.colors.primary },
-  addButtonLabel: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
-  pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  title: { color: theme.colors.onPrimary, fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold },
-  subtitle: { color: theme.colors.onPrimary, opacity: 0.82, fontSize: theme.fontSize.sm, marginTop: 3 },
-  headerActionButton: { backgroundColor: theme.colors.surface },
-  headerActionText: { color: theme.colors.primary },
   summary: { flexDirection: 'row', marginBottom: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, backgroundColor: theme.colors.surface },
   summaryItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 2 },
   summaryCount: { fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },

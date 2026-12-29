@@ -10,6 +10,7 @@ import { salesSummary, dailySalesSummary, salesTrends, dailyAppliedPayments } fr
 import { businessDate } from '../utils/businessDate';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
 import theme from '../styles/theme';
+import { PageHeader } from '../components/ui/PageHeader';
 
 export function DashboardScreen({ navigation }) {
   const [contentWidth, setContentWidth] = useState(0);
@@ -44,12 +45,9 @@ export function DashboardScreen({ navigation }) {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title="Dashboard" subtitle="Business overview" />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.sections} onLayout={({ nativeEvent }) => setContentWidth(nativeEvent.layout.width)}>
-          <View style={styles.pageHeader}>
-            <Text accessibilityRole="header" style={styles.title}>Dashboard</Text>
-            <Text style={styles.subtitle}>Business overview</Text>
-          </View>
 
           <QuickActions onNavigate={navigateTo} onCreateInvoice={openCreateInvoice} wide={wide} />
 
@@ -123,9 +121,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   content: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing['2xl'] },
   sections: { gap: theme.spacing.xl },
-  pageHeader: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, backgroundColor: theme.colors.primary },
-  title: { fontSize: theme.fontSize['2xl'], fontWeight: '700', color: theme.colors.onPrimary },
-  subtitle: { fontSize: theme.fontSize.base, color: theme.colors.onPrimary, opacity: 0.82, marginTop: 4 },
   demoNotice: { marginTop: theme.spacing.md },
   demoText: { fontSize: theme.fontSize.sm, color: theme.colors.textLight, lineHeight: 21 },
   salesCard: { padding: theme.spacing.lg, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, backgroundColor: theme.colors.surface },

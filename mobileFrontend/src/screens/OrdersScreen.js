@@ -30,6 +30,7 @@ import { invoiceSummary } from '../components/dashboard/salesSummary';
 import { availableCases, casePackDisplay, casePacksForProduct, invoiceCaseItem, caseQuantityInputError } from '../components/orders/casePacks';
 import { groupOpenCustomerBalances } from '../components/balances/customerAccounts';
 import theme from '../styles/theme';
+import { PageHeader, PageHeaderAction } from '../components/ui/PageHeader';
 import { confirmAction, showAppAlert } from '../utils/confirmAction';
 import { exportInvoiceExcel, exportInvoicePdf, printInvoice } from '../components/orders/invoiceExport';
 import { INVOICE_PAPERS, layoutInvoice, recommendInvoicePaper } from '../components/orders/invoiceLayout';
@@ -226,6 +227,9 @@ export function OrdersScreen({ navigation, route }) {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title="Invoice management" subtitle={`${orders.length} total ${orders.length === 1 ? 'invoice' : 'invoices'}`}>
+        <PageHeaderAction icon="add" label="Create invoice" onPress={() => setCreatingInvoice(true)} />
+      </PageHeader>
       <FlatList
         data={pagedOrders}
         keyExtractor={order => order.id}
@@ -233,21 +237,6 @@ export function OrdersScreen({ navigation, route }) {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={(
           <View style={styles.headerContent}>
-            <View style={[styles.titleRow, styles.pageHeadingBand]}>
-              <View style={styles.headingBlock}>
-                <Text accessibilityRole="header" style={styles.title}>Invoice management</Text>
-                <Text style={styles.subtitle}>{orders.length} total {orders.length === 1 ? 'invoice' : 'invoices'}</Text>
-              </View>
-              <Pressable
-                onPress={() => setCreatingInvoice(true)}
-                accessibilityRole="button"
-                accessibilityLabel="Create invoice"
-                style={({ pressed }) => [styles.createButton, styles.headerActionButton, pressed && styles.pressed]}
-              >
-                <MaterialIcons name="add" size={20} color={theme.colors.primary} accessible={false} />
-                <Text style={[styles.createButtonText, styles.headerActionText]}>{compact ? 'Create' : 'Create invoice'}</Text>
-              </Pressable>
-            </View>
             <Pressable onPress={() => navigation.navigate('CustomerProfiles')} accessibilityRole="button" style={({ pressed }) => [styles.customerProfilesLink, pressed && styles.pressed]}>
               <MaterialIcons name="groups" size={18} color={theme.colors.primary} accessible={false} />
               <Text style={styles.customerProfilesLinkText}>View customers</Text>
@@ -1156,17 +1145,8 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   listContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing['2xl'], flexGrow: 1 },
   headerContent: { gap: theme.spacing.md, marginBottom: theme.spacing.lg },
-  headingBlock: { marginBottom: theme.spacing.xs },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm },
-  createButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderRadius: 9, paddingHorizontal: theme.spacing.md, backgroundColor: theme.colors.primary },
-  createButtonText: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   customerProfilesLink: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', paddingHorizontal: theme.spacing.sm },
   customerProfilesLinkText: { color: theme.colors.primary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
-  pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  title: { fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold, color: theme.colors.onPrimary },
-  subtitle: { fontSize: theme.fontSize.sm, color: theme.colors.onPrimary, opacity: 0.82, marginTop: 4 },
-  headerActionButton: { backgroundColor: theme.colors.surface },
-  headerActionText: { color: theme.colors.primary },
   searchBox: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, backgroundColor: theme.colors.surface, borderColor: theme.colors.border, borderWidth: 1, borderRadius: 10, paddingHorizontal: theme.spacing.md },
   searchInput: { flex: 1, minHeight: 46, fontSize: theme.fontSize.base, color: theme.colors.text, paddingVertical: theme.spacing.sm },
   clearSearch: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },

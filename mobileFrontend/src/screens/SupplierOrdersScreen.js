@@ -17,6 +17,7 @@ import { DiscardDraftModal } from '../components/ui/DiscardDraftModal';
 import { ContainerReturnEditor } from '../components/orders/ContainerReturnEditor';
 import { useApp } from '../context/AppContext';
 import theme from '../styles/theme';
+import { PageHeader, PageHeaderAction } from '../components/ui/PageHeader';
 import { hasValidSupplierOrderItems, supplierOrderTotals } from '../components/supplierOrders/supplierOrderUtils';
 import { casePackDisplay, casePackOptionsForProduct, casePacksForProduct } from '../components/orders/casePacks';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
@@ -316,26 +317,10 @@ export function SupplierOrdersScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title="Purchases" subtitle={`${restockRecords.length} received ${restockRecords.length === 1 ? 'purchase' : 'purchases'}`}>
+        <PageHeaderAction icon="add" label="Create purchase" onPress={() => { setError(''); setHistoryMode(false); }} />
+      </PageHeader>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={[styles.pageHeading, styles.pageHeadingBand]}>
-          <View style={styles.headingCopy}>
-            <Text accessibilityRole="header" style={styles.title}>Purchases</Text>
-            <Text style={styles.subtitle}>{`${restockRecords.length} received ${restockRecords.length === 1 ? 'purchase' : 'purchases'}`}</Text>
-          </View>
-          <Pressable
-            onPress={() => {
-              setError('');
-              setHistoryMode(false);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Create purchase"
-            style={({ pressed }) => [styles.headingAction, pressed && styles.pressed]}
-          >
-            <MaterialIcons name="add" size={20} color={theme.colors.primary} accessible={false} />
-            <Text style={styles.headingActionLabel}>{compact ? 'Create' : 'Create purchase'}</Text>
-          </Pressable>
-        </View>
-
         {historyMode && <View style={styles.historySection}>
           <View style={styles.historyHeading}>
             <View>
@@ -767,20 +752,14 @@ const styles = StyleSheet.create({
   footerTotal: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.spacing.md, borderRadius: 9, backgroundColor: theme.colors.primary },
   footerCaption: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   footerAmount: { color: theme.colors.onPrimary, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },
-  pageHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: theme.spacing.xs },
   headingCopy: { flex: 1 },
-  pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  title: { color: theme.colors.onPrimary, fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold },
-  subtitle: { color: theme.colors.onPrimary, opacity: 0.82, fontSize: theme.fontSize.sm, marginTop: theme.spacing.xs },
   orderMeta: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.md, paddingBottom: theme.spacing.md, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
   orderNumberBlock: { flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs },
   orderDateBlock: { flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs },
   metaCaption: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.medium },
   orderNumberValue: { minWidth: 132, paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: theme.colors.text, color: theme.colors.text, fontSize: theme.fontSize.xs },
   orderDateValue: { minWidth: 110, paddingBottom: 3, borderBottomWidth: 1, borderBottomColor: theme.colors.text, color: theme.colors.text, fontSize: theme.fontSize.xs, textAlign: 'center' },
-  headingAction: { minHeight: 46, maxWidth: 210, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: theme.spacing.md, borderRadius: 10, backgroundColor: theme.colors.surface },
   closeHeadingAction: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 23, backgroundColor: theme.colors.surface },
-  headingActionLabel: { color: theme.colors.primary, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.bold },
   section: { gap: theme.spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, paddingTop: theme.spacing.md },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.sm },
   sectionTitle: { color: theme.colors.text, fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.bold },

@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import theme from '../styles/theme';
+import { PageHeader } from '../components/ui/PageHeader';
 import { balanceStatus, customerCreditRows } from '../components/balances/balanceUtils';
 import { groupOpenCustomerBalances } from '../components/balances/customerAccounts';
 import { FeedbackToast } from '../components/FeedbackToast';
@@ -104,6 +105,12 @@ export function BalancesScreen({ navigation }) {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title="Balance tracker" subtitle="Customer accounts and invoice balances">
+        <View style={styles.totalCard}>
+          <Text style={styles.totalLabel}>Outstanding</Text>
+          <Text style={styles.totalValue}>{formatPeso(outstanding)}</Text>
+        </View>
+      </PageHeader>
       <FlatList
         data={pagedBalances}
         keyExtractor={item => item.kind === 'account' ? item.key : item.id}
@@ -111,16 +118,6 @@ export function BalancesScreen({ navigation }) {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={(
           <View style={styles.headerContent}>
-            <View style={[styles.titleRow, styles.pageHeadingBand]}>
-              <View style={styles.heading}>
-                <Text accessibilityRole="header" style={styles.title}>Balance tracker</Text>
-                <Text style={styles.subtitle}>Customer accounts and invoice balances</Text>
-              </View>
-              <View style={styles.totalCard}>
-                <Text style={styles.totalLabel}>Outstanding</Text>
-                <Text style={styles.totalValue}>{formatPeso(outstanding)}</Text>
-              </View>
-            </View>
             <View style={styles.transactionLinks}>
               <Pressable onPress={() => navigation.navigate('GCashTransactions')} accessibilityRole="button" accessibilityLabel="Open GCash transactions" style={({ pressed }) => [styles.transactionLink, pressed && styles.pressed]}>
                 <MaterialIcons name="account-balance-wallet" size={18} color={theme.colors.primary} accessible={false} />
@@ -301,12 +298,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   listContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing.xl },
   headerContent: { marginBottom: theme.spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
-  heading: { flex: 1 },
-  pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  title: { color: theme.colors.onPrimary, fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold },
-  subtitle: { color: theme.colors.onPrimary, opacity: 0.82, fontSize: theme.fontSize.sm, marginTop: 3 },
-  totalCard: { maxWidth: '48%', paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md, borderWidth: 1, borderColor: '#fecaca', borderRadius: 12, backgroundColor: theme.colors.dangerSoft },
+  totalCard: { maxWidth: '100%', flexShrink: 1, paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md, borderWidth: 1, borderColor: '#fecaca', borderRadius: 12, backgroundColor: theme.colors.dangerSoft },
   totalLabel: { color: theme.colors.danger, fontSize: theme.fontSize.xs, fontWeight: theme.fontWeight.semibold },
   totalValue: { color: theme.colors.danger, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, marginTop: 2 },
   creditNotice: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.md, padding: theme.spacing.md, borderRadius: 12, backgroundColor: theme.colors.primarySoft },

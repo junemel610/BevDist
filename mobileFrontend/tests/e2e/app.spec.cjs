@@ -185,3 +185,42 @@ test('customer profiles save through the browser and digital payment histories a
   await expect(page.getByText(data.customer.name, { exact: true })).toBeVisible();
   await expect(page.getByText('GCash transactions', { exact: true })).not.toBeVisible();
 });
+
+
+test('six main tabs share a full-width header with consistent desktop height and responsive actions', async ({ page }) => {
+  const pages = [
+    ['Home', 'Dashboard', []],
+    ['Invoice', 'Invoice management', ['Create invoice']],
+    ['Inventory', 'Inventory', ['Inventory Summary', 'Add product']],
+    ['Purchases', 'Purchases', ['Create purchase']],
+    ['Balance', 'Balance tracker', []],
+    ['Profile', 'My profile', []],
+  ];
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  let desktopHeight;
+  for (const viewport of [{ width: 1920, height: 1080 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    for (const [tabName, title, actions] of pages) {
+      await tab(page, tabName);
+      const heading = page.getByRole('heading', { name: title, exact: true });
+      const header = page.getByTestId('page-header').filter({ has: heading });
+      await expect(header).toBeVisible();
+      const box = await header.boundingBox();
+      expect(box.x).toBeCloseTo(0, 0);
+      expect(box.width).toBeCloseTo(viewport.width, 0);
+      if (viewport.width === 1920) {
+        desktopHeight ??= box.height;
+        expect(box.height).toBeCloseTo(desktopHeight, 0);
+      }
+      for (const action of actions) {
+        const button = header.getByRole('button', { name: action, exact: true });
+        await expect(button).toBeVisible();
+        const bounds = await button.boundingBox();
+        expect(bounds.x).toBeGreaterThanOrEqual(box.x);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(box.x + box.width + 1);
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(box.y + box.height + 1);
+      }
+    }
+  }
+});
