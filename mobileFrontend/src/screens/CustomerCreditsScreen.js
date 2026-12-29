@@ -4,10 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useApp } from '../context/AppContext';
 import { customerCreditRows } from '../components/balances/balanceUtils';
 import theme from '../styles/theme';
+import { PageHeader } from '../components/ui/PageHeader';
 import { PaginationControls, PAGE_SIZE } from '../components/ui/PaginationControls';
 
 const peso = amount => `₱${amount.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
-export function CustomerCreditsScreen() {
+export function CustomerCreditsScreen({ navigation } = {}) {
   const { customerCredits, customers } = useApp();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -17,11 +18,11 @@ export function CustomerCreditsScreen() {
   const currentPage = Math.min(page, pageCount);
   const pagedRows = visible.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   const changeSearch = value => { setSearch(value); setPage(1); };
-  return <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.container}>
+  return <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.container}>
+    <PageHeader title="Customer credits" subtitle="Extra payments automatically apply to each customer’s next invoice." onBack={navigation?.goBack} backLabel="Back to balances" />
     <FlatList data={pagedRows} keyExtractor={row => row.key} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
       ListHeaderComponent={<View style={styles.header}>
         <Text style={styles.total}>{peso(rows.reduce((sum, row) => sum + row.amount, 0))} available credit</Text>
-        <Text style={styles.help}>Extra payments automatically apply to each customer’s next invoice.</Text>
         <TextInput value={search} onChangeText={changeSearch} placeholder="Search customer" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Search customer credits" style={styles.search} />
       </View>}
       renderItem={({ item }) => <View style={styles.row}><Text style={styles.name}>{item.name}</Text><Text style={styles.amount}>{peso(item.amount)}</Text></View>}

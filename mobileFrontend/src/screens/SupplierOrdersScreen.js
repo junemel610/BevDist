@@ -366,16 +366,8 @@ export function SupplierOrdersScreen() {
         <Modal visible={!historyMode} animationType="slide" onRequestClose={requestCloseOrder}>
           <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
             <View style={styles.createModal}>
-            <ScrollView style={styles.createScroll} contentContainerStyle={styles.createContent} keyboardShouldPersistTaps="handled">
-              <View style={styles.createHeader}>
-                <View style={styles.createHeaderCopy}>
-                  <Text accessibilityRole="header" style={styles.createTitle}>{editingRecord ? 'Edit purchase' : 'Purchase'}</Text>
-                  <Text style={styles.createSubtitle}>{editingRecord ? 'Update supplier, product lines, deposits, and returns. Stock adjustments are recorded.' : 'Record products received and deposit or return adjustments.'}</Text>
-                </View>
-                <Pressable onPress={requestCloseOrder} accessibilityRole="button" accessibilityLabel="Close create purchase" style={({ pressed }) => [styles.createClose, pressed && styles.pressed]}>
-                  <MaterialIcons name="close" size={22} color={theme.colors.onPrimary} accessible={false} />
-                </Pressable>
-              </View>
+              <PageHeader title={editingRecord ? 'Edit purchase' : 'Purchase'} subtitle={editingRecord ? 'Update supplier, product lines, deposits, and returns. Stock adjustments are recorded.' : 'Record products received and deposit or return adjustments.'} onClose={requestCloseOrder} closeLabel="Close create purchase" />
+              <ScrollView style={styles.createScroll} contentContainerStyle={styles.createContent} keyboardShouldPersistTaps="handled">
         <View style={styles.orderMeta}>
           <View style={styles.orderNumberBlock}>
             <Text style={styles.metaCaption}>ORD:</Text>
@@ -743,11 +735,6 @@ const styles = StyleSheet.create({
   createModal: { flex: 1, backgroundColor: theme.colors.background },
   createScroll: { flex: 1 },
   createContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, gap: theme.spacing.lg },
-  createHeader: { minHeight: 116, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, backgroundColor: theme.colors.primary },
-  createHeaderCopy: { flex: 1, alignItems: 'center' },
-  createTitle: { color: theme.colors.onPrimary, fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, textAlign: 'center' },
-  createSubtitle: { color: theme.colors.onPrimaryMuted, fontSize: theme.fontSize.sm, marginTop: 2, textAlign: 'center' },
-  createClose: { position: 'absolute', right: theme.spacing.md, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: theme.colors.onPrimaryOverlay },
   createFooter: { gap: theme.spacing.sm, padding: theme.spacing.md, borderTopWidth: 1, borderTopColor: theme.colors.border, backgroundColor: theme.colors.background },
   footerTotal: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: theme.spacing.md, borderRadius: 9, backgroundColor: theme.colors.primary },
   footerCaption: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },

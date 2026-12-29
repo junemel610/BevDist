@@ -602,3 +602,29 @@ test('failed or cancelled print does not mark printed', async () => {
   expect(app.markInvoicePrinted).not.toHaveBeenCalled();
   expect(screen.getAllByText('Not Printed').length).toBeGreaterThan(0);
 });
+
+
+test('nested screens share their page header and return through the existing stack', async () => {
+  const goBack = jest.fn();
+  for (const [Screen, title, backLabel] of [
+    [CustomerProfilesScreen, 'View customers', 'Back to invoices'],
+    [CustomerCreditsScreen, 'Customer credits', 'Back to balances'],
+    [GCashTransactionsScreen, 'GCash transactions', 'Back to balances'],
+    [BankTransferTransactionsScreen, 'Bank Transfer transactions', 'Back to balances'],
+  ]) {
+    const view = await render(<Screen navigation={{ ...navigation, goBack }} />);
+    expect(screen.getByTestId('page-header')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+    await userEvent.press(screen.getByRole('button', { name: backLabel }));
+    await view.unmount();
+  }
+  expect(goBack).toHaveBeenCalledTimes(4);
+});
+
+test('purchase form uses the shared page header and retains the discard confirmation', async () => {
+  await render(<SupplierOrdersScreen navigation={navigation} />);
+  await userEvent.press(screen.getByRole('button', { name: 'Create purchase', exact: true }));
+  expect(screen.getByRole('header', { name: 'Purchase', exact: true })).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Close create purchase', exact: true }));
+  expect(screen.getByText('Discard this purchase?')).toBeOnTheScreen();
+});

@@ -163,7 +163,7 @@ test('customer profiles save through the browser and digital payment histories a
   await data.post(`/customers/${data.customer.id}/payments`, { requestKey: randomUUID(), method: 'Bank Transfer', amountReceived: 80 });
   await signIn(page);
   await tab(page, 'Invoice');
-  await page.getByRole('button', { name: 'Manage customer profiles' }).click();
+  await page.getByRole('button', { name: 'View customers', exact: true }).click();
   await page.getByRole('button', { name: 'Add customer' }).click();
   await page.getByRole('button', { name: 'Save profile' }).click();
   await expect(page.getByText('Enter a customer name.', { exact: true })).toBeVisible();
@@ -176,10 +176,10 @@ test('customer profiles save through the browser and digital payment histories a
   await page.getByRole('button', { name: /View .*customer/ }).click();
   await page.getByLabel('Search customer credits', { exact: true }).fill(data.customer.name);
   await expect(page.getByText(data.customer.name, { exact: true }).and(page.locator(':not([aria-hidden="true"] *)'))).toBeVisible();
-  await page.getByRole('link', { name: 'Balances, back' }).click();
+  await page.getByRole('button', { name: 'Back to balances', exact: true }).click();
   await page.getByRole('button', { name: 'Open GCash transactions' }).click();
   await expect(page.getByText(new RegExp((await data.snapshot()).orders.find(o => o.id === invoice.id).invoiceNumber)).and(page.locator(':not([aria-hidden="true"] *)'))).toBeVisible();
-  await page.getByRole('link', { name: 'Balances, back' }).click();
+  await page.getByRole('button', { name: 'Back to balances', exact: true }).click();
   await page.getByRole('button', { name: 'Open Bank Transfer transactions' }).click();
   await expect(page.getByText('Bank Transfer transactions', { exact: true })).toBeVisible();
   await expect(page.getByText(data.customer.name, { exact: true })).toBeVisible();
@@ -223,4 +223,35 @@ test('six main tabs share a full-width header with consistent desktop height and
       }
     }
   }
+});
+
+
+test('nested page and purchase form headers span the viewport without a duplicate navigation bar', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await signIn(page);
+  const checkHeader = async (title, control) => {
+    const header = page.getByTestId('page-header').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+    await expect(header).toBeVisible();
+    const box = await header.boundingBox();
+    expect(box.x).toBeCloseTo(0, 0);
+    expect(box.y).toBeCloseTo(0, 0);
+    expect(box.width).toBeCloseTo(1920, 0);
+    expect(box.height).toBeCloseTo(88, 0);
+    await expect(header.getByRole('button', { name: control, exact: true })).toBeVisible();
+  };
+  await tab(page, 'Balance');
+  for (const method of ['GCash', 'Bank Transfer']) {
+    await page.getByRole('button', { name: `Open ${method} transactions`, exact: true }).click();
+    await checkHeader(`${method} transactions`, 'Back to balances');
+    await page.getByRole('button', { name: 'Back to balances', exact: true }).click();
+  }
+  await tab(page, 'Invoice');
+  await page.getByRole('button', { name: 'View customers', exact: true }).click();
+  await checkHeader('View customers', 'Back to invoices');
+  await page.getByRole('button', { name: 'Back to invoices', exact: true }).click();
+  await tab(page, 'Purchases');
+  await createSupplierOrder(page);
+  await checkHeader('Purchase', 'Close create purchase');
+  await page.getByRole('button', { name: 'Close create purchase', exact: true }).click();
+  await expect(page.getByText('Discard this purchase?')).toBeVisible();
 });

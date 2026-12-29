@@ -22,3 +22,14 @@ test('busy export action keeps its accessible name and prevents duplicate execut
   await userEvent.press(button);
   expect(exportSummary).not.toHaveBeenCalled();
 });
+
+
+test('shared header back and close controls remain independently accessible', async () => {
+  const back = jest.fn(), close = jest.fn();
+  await render(<PageHeader title="Select address" subtitle="Saved profiles" onBack={back} backLabel="Back to invoice" onClose={close} closeLabel="Close create invoice" />);
+  await userEvent.press(screen.getByRole('button', { name: 'Back to invoice' }));
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
+  await userEvent.press(screen.getByRole('button', { name: 'Close create invoice' }));
+  expect(close).toHaveBeenCalledTimes(1);
+});

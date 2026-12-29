@@ -4,10 +4,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import theme from '../../styles/theme';
+import { PageHeader } from '../ui/PageHeader';
 
 const formatPeso = amount => `₱${Number(amount ?? 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 
-export function PaymentMethodTransactionsScreen({ method, title, description, icon, emptyTitle, emptyDescription }) {
+export function PaymentMethodTransactionsScreen({ method, title, description, icon, emptyTitle, emptyDescription, onBack }) {
   const { paymentTransactions } = useApp();
   const transactions = useMemo(() => paymentTransactions
     .filter(payment => payment.method === method)
@@ -21,7 +22,8 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
   }, { received: 0, applied: 0, excess: 0 }), [transactions]);
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title={title} subtitle={description} onBack={onBack} backLabel="Back to balances" />
       <FlatList
         data={transactions}
         keyExtractor={item => item.id}
@@ -29,10 +31,6 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={(
           <View style={styles.header}>
-            <View style={styles.pageHeadingBand}>
-              <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-              <Text style={styles.subtitle}>{description}</Text>
-            </View>
             <View style={styles.summary}>
               <Summary label="Received" value={totals.received} />
               <Summary label="Applied" value={totals.applied} />
@@ -57,7 +55,7 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
           <View style={styles.empty}>
             <MaterialIcons name={icon} size={30} color={theme.colors.primary} accessible={false} />
             <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-            <Text style={styles.subtitle}>{emptyDescription}</Text>
+            <Text style={styles.emptyDescription}>{emptyDescription}</Text>
           </View>
         )}
       />
@@ -78,9 +76,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   list: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, flexGrow: 1 },
   header: { gap: theme.spacing.sm, marginBottom: theme.spacing.md },
-  pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  title: { color: theme.colors.onPrimary, fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold },
-  subtitle: { color: theme.colors.onPrimary, opacity: 0.82, fontSize: theme.fontSize.sm, lineHeight: 20 },
   summary: { flexDirection: 'row', gap: theme.spacing.sm, marginTop: theme.spacing.sm },
   summaryItem: { flex: 1, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 10, backgroundColor: theme.colors.surface },
   summaryLabel: { color: theme.colors.textLight, fontSize: theme.fontSize.xs },
@@ -94,5 +89,6 @@ const styles = StyleSheet.create({
   amount: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   separator: { height: theme.spacing.sm },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm, padding: theme.spacing.xl },
+  emptyDescription: { color: theme.colors.textLight, fontSize: theme.fontSize.sm, lineHeight: 20, textAlign: 'center' },
   emptyTitle: { color: theme.colors.text, fontSize: theme.fontSize.base, fontWeight: theme.fontWeight.bold },
 });

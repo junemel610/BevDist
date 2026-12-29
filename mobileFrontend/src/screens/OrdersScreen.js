@@ -774,18 +774,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
   return (
     <OverlayModal visible={visible} onClose={requestClose} fullScreen>
       {showCustomerPicker ? <>
-        <View style={styles.pickerPageHeader}>
-          <Pressable onPress={() => setShowCustomerPicker(false)} accessibilityRole="button" accessibilityLabel="Back to invoice" style={styles.pickerBackButton}>
-            <MaterialIcons name="arrow-back" size={22} color={theme.colors.onPrimary} accessible={false} />
-          </Pressable>
-          <View style={styles.modalHeading}>
-            <Text style={styles.modalTitle}>Select address</Text>
-            <Text style={styles.modalSubtitle}>{customers.length} saved profiles · 10 per page</Text>
-          </View>
-          <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel={closeLabel} style={styles.closeButton}>
-            <MaterialIcons name="close" size={22} color={theme.colors.onPrimary} accessible={false} />
-          </Pressable>
-        </View>
+        <PageHeader title="Select address" subtitle={`${customers.length} saved profiles · 10 per page`} onBack={() => setShowCustomerPicker(false)} backLabel="Back to invoice" onClose={requestClose} closeLabel={closeLabel} />
         <View style={styles.customerPickerSearch}>
           <MaterialIcons name="search" size={20} color={theme.colors.textLight} accessible={false} />
           <TextInput value={customerQuery} onChangeText={updateCustomerSearch} placeholder="Search address, customer, or phone" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Search addresses or enter a new address" autoFocus style={styles.customerSearchInput} />
@@ -816,18 +805,7 @@ function CreateInvoiceModal({ containerReturns, onChangeReturns, visible, produc
           ListFooterComponent={<PaginationControls page={activeCustomerPage} totalItems={matchingCustomers.length} onPageChange={setCustomerPage} />}
         />
       </> : showProductPicker ? <>
-        <View style={styles.pickerPageHeader}>
-          <Pressable onPress={() => setShowProductPicker(false)} accessibilityRole="button" accessibilityLabel="Back to invoice" style={styles.pickerBackButton}>
-            <MaterialIcons name="arrow-back" size={22} color={theme.colors.onPrimary} accessible={false} />
-          </Pressable>
-          <View style={styles.modalHeading}>
-            <Text style={styles.modalTitle}>Select products</Text>
-            <Text style={styles.modalSubtitle}>Filter by distributor, then enter cases.</Text>
-          </View>
-          <Pressable onPress={requestClose} accessibilityRole="button" accessibilityLabel={closeLabel} style={styles.closeButton}>
-            <MaterialIcons name="close" size={22} color={theme.colors.onPrimary} accessible={false} />
-          </Pressable>
-        </View>
+        <PageHeader title="Select products" subtitle="Filter by distributor, then enter cases." onBack={() => setShowProductPicker(false)} backLabel="Back to invoice" onClose={requestClose} closeLabel={closeLabel} />
         <InvoiceProductPicker products={products} cart={cart} editingOrder={editingOrder} getAvailableStock={getAvailableStock} onChangeQuantity={onChangeQuantity} onStepQuantity={onStepQuantity} onDone={() => setShowProductPicker(false)} onSetupProduct={onSetupProduct} />
       </> : <>
       <InvoiceDocumentHeading invoiceNumber={invoiceNumberPreview} date={editingOrder?.date || new Date()} onClose={requestClose} closeLabel={closeLabel} />
@@ -1212,12 +1190,6 @@ const styles = StyleSheet.create({
   modalPanel: { width: '100%', maxWidth: 560, maxHeight: '92%', backgroundColor: theme.colors.surface, borderRadius: 16, overflow: 'hidden' },
   fullScreenPanel: { flex: 1, width: '100%', backgroundColor: theme.colors.surface, overflow: 'hidden' },
   wideModalPanel: { maxWidth: 760 },
-  modalHeader: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  pickerPageHeader: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingHorizontal: theme.spacing.md, paddingVertical: theme.spacing.sm, backgroundColor: theme.colors.primary },
-  pickerBackButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: theme.colors.onPrimaryOverlay },
-  modalHeading: { flex: 1 },
-  modalTitle: { fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold, color: theme.colors.onPrimary },
-  modalSubtitle: { fontSize: theme.fontSize.sm, color: theme.colors.onPrimaryMuted, marginTop: 3 },
   closeButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: theme.colors.onPrimaryOverlay },
   modalBody: { padding: theme.spacing.lg, gap: theme.spacing.lg },
   createInvoiceScroll: { flex: 1 },

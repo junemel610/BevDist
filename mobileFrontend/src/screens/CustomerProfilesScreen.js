@@ -5,12 +5,13 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { PaginationControls, PAGE_SIZE } from '../components/ui/PaginationControls';
 import { useApp } from '../context/AppContext';
 import theme from '../styles/theme';
+import { PageHeader, PageHeaderAction } from '../components/ui/PageHeader';
 import { confirmAction } from '../utils/confirmAction';
 
 const blankProfile = { name: '', contact: '', address: '' };
 const formatPeso = amount => `₱${Number(amount ?? 0).toLocaleString('en-PH')}`;
 
-export function CustomerProfilesScreen() {
+export function CustomerProfilesScreen({ navigation } = {}) {
   const { customers, balances, saveCustomer } = useApp();
   const [editor, setEditor] = useState(null);
   const [draft, setDraft] = useState(blankProfile);
@@ -70,7 +71,10 @@ export function CustomerProfilesScreen() {
   };
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={styles.container}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+      <PageHeader title="View customers" subtitle={`${visibleCustomers.length} of ${customers.length} saved customers`} onBack={navigation?.goBack} backLabel="Back to invoices">
+        <PageHeaderAction icon="person-add" label="Add customer" onPress={() => openEditor(null)} />
+      </PageHeader>
       <FlatList
         data={pagedCustomers}
         keyExtractor={item => item.id}
@@ -78,16 +82,6 @@ export function CustomerProfilesScreen() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListHeaderComponent={(
           <>
-            <View style={[styles.header, styles.pageHeadingBand]}>
-              <View style={styles.headerCopy}>
-                <Text accessibilityRole="header" style={styles.title}>View customers</Text>
-                <Text style={styles.subtitle}>{visibleCustomers.length} of {customers.length} saved customers</Text>
-              </View>
-              <Pressable onPress={() => openEditor(null)} accessibilityRole="button" style={({ pressed }) => [styles.addButton, styles.headerActionButton, pressed && styles.pressed]}>
-                <MaterialIcons name="person-add" size={19} color={theme.colors.primary} accessible={false} />
-                <Text style={[styles.addButtonText, styles.headerActionText]}>Add customer</Text>
-              </Pressable>
-            </View>
             <View style={styles.searchBox}>
               <MaterialIcons name="search" size={20} color={theme.colors.textLight} accessible={false} />
               <TextInput value={search} onChangeText={changeSearch} placeholder="Search customers" placeholderTextColor={theme.colors.placeholder} accessibilityLabel="Search customers by name, contact, or address" returnKeyType="search" style={styles.searchInput} />
@@ -166,15 +160,6 @@ export function CustomerProfilesScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   list: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, gap: theme.spacing.md, flexGrow: 1 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: theme.spacing.md },
-  headerCopy: { flex: 1 },
-  pageHeadingBand: { marginHorizontal: -theme.spacing.lg, marginTop: -theme.spacing.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md, backgroundColor: theme.colors.primary },
-  title: { color: theme.colors.onPrimary, fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold },
-  subtitle: { color: theme.colors.onPrimary, opacity: 0.82, fontSize: theme.fontSize.sm, marginTop: 4 },
-  headerActionButton: { backgroundColor: theme.colors.surface },
-  headerActionText: { color: theme.colors.primary },
-  addButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: theme.spacing.md, borderRadius: 9, backgroundColor: theme.colors.primary },
-  addButtonText: { color: theme.colors.onPrimary, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   card: { padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, backgroundColor: theme.colors.surface, gap: theme.spacing.md },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.md },
   customerIdentity: { flex: 1, gap: 3 },

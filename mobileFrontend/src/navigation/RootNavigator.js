@@ -43,7 +43,7 @@ function OrdersStackScreen() {
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
       <Stack.Screen name="InvoicesMain" component={OrdersScreen} options={{ title: 'Invoices', headerShown: false }} />
-      <Stack.Screen name="CustomerProfiles" component={CustomerProfilesScreen} options={{ title: 'View customers' }} />
+      <Stack.Screen name="CustomerProfiles" component={CustomerProfilesScreen} options={{ title: 'View customers', headerShown: false }} />
     </Stack.Navigator>
   );
 }
@@ -53,9 +53,9 @@ function BalancesStackScreen() {
   return (
     <Stack.Navigator screenOptions={stackScreenOptions}>
       <Stack.Screen name="BalancesMain" component={BalancesScreen} options={{ title: 'Balances', headerShown: false }} />
-      <Stack.Screen name="CustomerCredits" component={CustomerCreditsScreen} options={{ title: 'Customer credits' }} />
-      <Stack.Screen name="GCashTransactions" component={GCashTransactionsScreen} options={{ title: 'GCash' }} />
-      <Stack.Screen name="BankTransferTransactions" component={BankTransferTransactionsScreen} options={{ title: 'Bank Transfer' }} />
+      <Stack.Screen name="CustomerCredits" component={CustomerCreditsScreen} options={{ title: 'Customer credits', headerShown: false }} />
+      <Stack.Screen name="GCashTransactions" component={GCashTransactionsScreen} options={{ title: 'GCash', headerShown: false }} />
+      <Stack.Screen name="BankTransferTransactions" component={BankTransferTransactionsScreen} options={{ title: 'Bank Transfer', headerShown: false }} />
     </Stack.Navigator>
   );
 }

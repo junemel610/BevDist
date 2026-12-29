@@ -2,9 +2,10 @@ import React from 'react';
 import { PaymentMethodTransactionsScreen } from '../components/balances/PaymentMethodTransactionsScreen';
 import { PAYMENT_METHOD } from '../types';
 
-export function GCashTransactionsScreen() {
+export function GCashTransactionsScreen({ navigation } = {}) {
   return (
     <PaymentMethodTransactionsScreen
+      onBack={navigation?.goBack}
       method={PAYMENT_METHOD.GCASH}
       title="GCash transactions"
       description="Recorded GCash payments, separate from cash sales"
