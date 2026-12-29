@@ -32,7 +32,7 @@ test('PDF downloads a single invoice page with the selected dimensions, then per
   const download = await waiting;
   const pdf = await fs.readFile(await download.path(), 'ascii');
   expect(pdf).toContain('%PDF-1.4');
-  expect(pdf).toContain('/MediaBox [0 0 306 270]');
+  expect(pdf).toContain('/MediaBox [0 0 270 306]');
   expect(pdf).toContain('/Count 1');
   expect(pdf).toContain(Buffer.from("Mila's Store").toString('hex').toUpperCase());
   await expect.poll(async () => (await data.snapshot()).orders.find(o => o.id === order.id).printed).toBe(true);

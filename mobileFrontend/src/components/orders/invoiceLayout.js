@@ -5,8 +5,8 @@ import { formatCaseQuantity } from './caseQuantity.js';
 import { caseLineAmount, refundAmount } from './containerReturns.js';
 
 export const INVOICE_PAPERS = {
-  small: { label: 'Small', dimensions: '4.25 × 2.75 in', width: 306, height: 198 },
-  medium: { label: 'Medium', dimensions: '4.25 × 3.75 in', width: 306, height: 270 },
+  small: { label: 'Small', dimensions: '2.75 × 4.25 in', width: 198, height: 306 },
+  medium: { label: 'Medium', dimensions: '3.75 × 4.25 in', width: 270, height: 306 },
   large: { label: 'Large', dimensions: '4.25 × 5.50 in', width: 306, height: 396 },
 };
 export const INVOICE_MARGINS = { left: 18, top: 18, right: 54, bottom: 54 };
@@ -37,49 +37,80 @@ export function layoutInvoice(order, paperKey, products = []) {
   const inner = width - left - right, end = width - right;
   const content = invoicePrintRows(order, products);
   return fitLayout(size => {
-    const commands = [], lineHeight = size * 1.1;
+    const commands = [];
+    const secondarySize = size * .75;
     let y = top;
+    // Measure each cell with its own font; align numerals with the primary row
+    // baseline and reserve the full height of wrapped product/customer labels.
     const row = (cells, isBold = false) => {
-      const lines = cells.map(cell => cell.nowrap
-        ? (textWidth(cell.text, size, isBold) <= cell.width ? [cell.text] : null)
-        : wrapText(cell.text, cell.width, size, isBold));
+      const rowSize = Math.max(...cells.map(cell => cell.size ?? size));
+      const lineHeight = rowSize * 1.1;
+      const lines = cells.map(cell => {
+        const font = cell.size ?? size;
+        return cell.nowrap
+          ? (textWidth(cell.text, font, isBold) <= cell.width ? [cell.text] : null)
+          : wrapText(cell.text, cell.width, font, isBold);
+      });
       if (lines.some(value => !value)) return false;
       const count = Math.max(...lines.map(value => value.length));
       if (y + count * lineHeight > height - bottom + 0.00001) return false;
-      cells.forEach((cell, index) => lines[index].forEach((text, i) => commands.push({ kind: 'text', text, x: cell.x, y: y + size * .82 + i * lineHeight, size, bold: isBold, align: cell.align })));
+      cells.forEach((cell, index) => lines[index].forEach((text, i) => commands.push({
+        kind: 'text', text, x: cell.x, y: y + rowSize * .82 + i * lineHeight,
+        size: cell.size ?? size, bold: isBold, align: cell.align,
+      })));
       y += count * lineHeight;
       return true;
     };
-    const center = text => ({ text, x: left + inner / 2, width: inner, align: 'center' });
-    const qtyWidth = Math.max(textWidth('Qty', size), ...content.rows.map(item => textWidth(item.quantity, size))) + 6;
-    const priceWidth = Math.max(textWidth('Price', size), ...content.rows.map(item => textWidth(item.amount, size))) + 6;
-    const nameWidth = inner - qtyWidth - priceWidth - 6;
+    const center = (text, font = size) => ({ text, x: left + inner / 2, width: inner, align: 'center', size: font });
+    const gap = size * .18;
+    const qtyWidth = Math.max(inner * .15, textWidth('Qty', secondarySize) + 6,
+      ...content.rows.map(item => textWidth(item.quantity, secondarySize) + 6));
+    const priceWidth = Math.max(inner * .35, textWidth('Price', secondarySize) + 6,
+      ...content.rows.map(item => textWidth(item.amount, secondarySize) + 6));
+    const nameWidth = inner - qtyWidth - priceWidth - 3;
     if (nameWidth < size * 3) return null;
     const columns = (label, quantity, amount) => [
       { text: label, x: left, width: nameWidth },
-      { text: quantity, x: end - priceWidth - qtyWidth / 2, width: qtyWidth - 4, align: 'center', nowrap: true },
-      { text: amount, x: end, width: priceWidth - 4, align: 'right', nowrap: true },
+      { text: quantity, x: end - priceWidth - qtyWidth / 2, width: qtyWidth - 4, size: secondarySize, align: 'center', nowrap: true },
+      { text: amount, x: end, width: priceWidth - 4, size: secondarySize, align: 'right', nowrap: true },
     ];
-    if (!row([center(INVOICE_BUSINESS.name)], true) || !row([center('09569569553 / 856-70568')])) return null;
+    if (!row([center(INVOICE_BUSINESS.name, secondarySize)], true)
+      || !row([center('09569569553 / 856-70568', secondarySize)])) return null;
+    y += gap;
     if (!row([
-      { text: shortInvoiceNumber(order.invoiceNumber || order.orderNumber), x: left, width: inner * .29 - 3 },
-      { text: order.customer?.name || '', x: left + inner * .50, width: inner * .42 - 3, align: 'center' },
-      { text: shortDate(order.date), x: end, width: inner * .29 - 3, align: 'right' },
+      { text: shortInvoiceNumber(order.invoiceNumber || order.orderNumber), x: left, width: inner / 2 - 3, size: secondarySize },
+      { text: shortDate(order.date), x: end, width: inner / 2 - 3, size: secondarySize, align: 'right', nowrap: true },
     ])) return null;
+    y += gap;
+    if (!row([center(order.customer?.name || '')], true)) return null;
+    y += gap;
     if (!row(columns('Product', 'Qty', 'Price'))) return null;
-    commands.push({ kind:'line', x: left, x2: end, y });
+    commands.push({ kind: 'line', x: left, x2: end, y });
     y += 1;
     for (const item of content.rows) if (!row(columns(item.label, item.quantity, item.amount))) return null;
     for (const [i, extra] of content.extra.entries()) {
-      y += i ? 1.5 : 3;
-      const amountWidth = textWidth(extra.amount, size) + 4;
-      if (amountWidth >= inner - size * 3 || !row([{ text: extra.label, x: left, width: inner - amountWidth - 4 }, { text: extra.amount, x: end, width: amountWidth, align: 'right', nowrap: true }])) return null;
+      y += i ? gap : gap * 2;
+      const amountWidth = textWidth(extra.amount, secondarySize) + 4;
+      if (amountWidth >= inner - size * 3 || !row([
+        { text: extra.label, x: left, width: inner - amountWidth - 4, nowrap: true },
+        { text: extra.amount, x: end, width: amountWidth, size: secondarySize, align: 'right', nowrap: true },
+      ])) return null;
     }
     const totalWidth = textWidth(content.total, size, true) + 4;
-    if (totalWidth >= inner - size * 3 || !row([{ text:'Total', x: end - totalWidth - 6, width: inner - totalWidth - 6, align:'right', nowrap:true }, { text:content.total, x:end, width:totalWidth, align:'right', nowrap:true }], true)) return null;
-    return { width, height, commands, contentBottom: y };
+    const labelWidth = textWidth('Total', size, true);
+    const totalGap = 6;
+    if (totalWidth + labelWidth + totalGap > inner) return null;
+    y += gap * 2;
+    commands.push({ kind: 'line', x: end - Math.max(inner * .34, totalWidth + labelWidth + totalGap), x2: end, y });
+    y += 1;
+    if (!row([
+      { text: 'Total', x: end - totalWidth - totalGap, width: inner - totalWidth - totalGap, align: 'right', nowrap: true },
+      { text: content.total, x: end, width: totalWidth, align: 'right', nowrap: true },
+    ], true)) return null;
+    return { width, height, commands, contentBottom: y, secondaryFontSize: secondarySize };
   });
 }
+
 export function recommendInvoicePaper(order, products = []) {
   const count = order.items?.length || 0;
   const keys = Object.keys(INVOICE_PAPERS);

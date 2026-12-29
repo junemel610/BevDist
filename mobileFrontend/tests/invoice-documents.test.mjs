@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as XLSX from '@redoper1/xlsx-js-style';
 import { invoiceWorkbook } from '../src/components/orders/invoiceDocuments.js';
-import { invoicePdf, layoutInvoice, invoicePrintRows, INVOICE_PAPERS, shortInvoiceNumber } from '../src/components/orders/invoiceLayout.js';
+import { invoicePdf, layoutInvoice, invoicePrintRows, INVOICE_PAPERS, INVOICE_MARGINS, recommendInvoicePaper, shortInvoiceNumber } from '../src/components/orders/invoiceLayout.js';
 import { onePagePrintHtml, textWidth } from '../src/components/documents/pdfLayout.js';
 
 const order = {
@@ -13,7 +13,7 @@ const order = {
 };
 const invoice = { invoiceNumber: order.invoiceNumber, amountPaid: 50, remainingBalance: 140, status: 'partial' };
 
-test('PDF retains exact margins, shortened ID, address, product names and final total', () => {
+test('PDF retains exact margins, shortened ID, customer name, product names and final total', () => {
   const data = { ...order, invoiceNumber: 'INV-20261024-0001' };
   const layout = layoutInvoice(data, 'medium');
   const texts = layout.commands.map(c => c.text).filter(Boolean);
@@ -25,27 +25,61 @@ test('PDF retains exact margins, shortened ID, address, product names and final 
   assert.ok(texts.includes('-10'));
   assert.equal(texts.at(-1), '190');
   assert.ok(!texts.includes('Paid') && !texts.includes('Remaining balance'));
-  assert.match(invoicePdf(data, 'medium'), /\/MediaBox \[0 0 306 270\]/);
+  assert.match(invoicePdf(data, 'medium'), /\/MediaBox \[0 0 270 306\]/);
   assert.equal(shortInvoiceNumber('INV-102026-00000001'), 'INV-00000001');
 });
 
+test('portrait invoices use two measured font sizes, separated headings, centered quantity and a short total rule', () => {
+  const data = { ...order, invoiceNumber: 'INV-20261024-0001', previousBalanceTotal: 500, containerDepositTotal: 200, grandTotal: 890 };
+  const layout = layoutInvoice(data, 'medium');
+  assert.equal(layout.fontSize, 14.4);
+  assert.ok(Math.abs(layout.secondaryFontSize - 10.8) < 1e-6);
+  const get = text => layout.commands.find(c => c.text === text);
+  for (const text of ["Mila's Store", '09569569553 / 856-70568', 'INV-0001', '10/24/26', 'Qty', 'Price', '2', '200', '+200 / -10', '+500']) {
+    assert.equal(get(text).size, layout.secondaryFontSize, text);
+  }
+  for (const text of ['Store <One>', 'Product', 'Beverage', 'Deposit/Returns', 'Previous Balance', 'Total', '890']) {
+    assert.equal(get(text).size, layout.fontSize, text);
+  }
+  assert.equal(get('Store <One>').align, 'center');
+  assert.ok(get('Store <One>').y > get('INV-0001').y);
+  assert.ok(get('Product').y > get('Store <One>').y);
+  assert.equal(get('Qty').x, get('2').x);
+  assert.equal(get('Price').x, get('200').x);
+  assert.ok(get('Qty').x < INVOICE_MARGINS.left + (layout.width - INVOICE_MARGINS.left - INVOICE_MARGINS.right) * .65);
+  assert.equal(get('200').align, 'right');
+  const [tableRule, totalRule] = layout.commands.filter(c => c.kind === 'line');
+  assert.equal(tableRule.x, INVOICE_MARGINS.left);
+  assert.ok(totalRule.x > tableRule.x);
+  assert.equal(totalRule.x2, tableRule.x2);
+  assert.ok(totalRule.y > get('+500').y && totalRule.y < get('Total').y);
+  assert.equal(get('890').bold, true);
+});
+
 test('all adjustment combinations fit maximum samples within exact margins and use measured font sizing', () => {
+  const expected = { small: [198, 306], medium: [270, 306], large: [306, 396] };
   for (const [paper, count] of [['small', 6], ['medium', 10], ['large', 24]]) {
     for (let mask = 0; mask < 8; mask++) {
       const data = { ...order, customer: { name: 'Long Store Address' }, items: Array.from({length:count}, (_, i) => ({productName: `C/R/S/ZXL ${i + 1}`, quantity: 2, casePrice: 100})), containerDepositTotal: mask & 1 ? 200 : 0, containerRefundTotal: mask & 2 ? 100 : 0, previousBalanceTotal: mask & 4 ? 500 : 0, grandTotal: count * 200 + (mask & 1 ? 200 : 0) - (mask & 2 ? 100 : 0) + (mask & 4 ? 500 : 0) };
       const result = layoutInvoice(data, paper);
       assert.ok(result, `${paper} mask ${mask}`);
+      assert.deepEqual([result.width, result.height], expected[paper]);
       assert.ok(result.fontSize <= 14.4 && result.fontSize >= 8);
+      assert.equal(result.secondaryFontSize, result.fontSize * .75);
+      assert.ok(result.secondaryFontSize >= 6);
+      assert.equal(recommendInvoicePaper(data), paper);
       assert.ok(result.contentBottom <= INVOICE_PAPERS[paper].height - 54 + 1e-6);
       for (const cmd of result.commands.filter(c => c.kind === 'text')) {
         const w = textWidth(cmd.text, cmd.size, cmd.bold);
         const left = cmd.x - (cmd.align === 'right' ? w : cmd.align === 'center' ? w / 2 : 0);
-        assert.ok(left >= 18 - 1e-6 && left + w <= 252 + 1e-6, cmd.text);
+        assert.ok(left >= 18 - 1e-6 && left + w <= result.width - INVOICE_MARGINS.right + 1e-6, cmd.text);
       }
       assert.equal(invoicePrintRows(data).rows.length, count);
       assert.equal(invoicePrintRows(data).extra.length, Number(Boolean(mask & 3)) + Number(Boolean(mask & 4)));
       assert.equal(result.commands.at(-1).text, invoicePrintRows(data).total);
-      assert.match(invoicePdf(data, paper), /\/Count 1/);
+      const pdf = invoicePdf(data, paper);
+      assert.match(pdf, /\/Count 1/);
+      assert.ok(pdf.includes(`/MediaBox [0 0 ${result.width} ${result.height}]`));
       const print = onePagePrintHtml(result);
       assert.ok(print.includes(`@page { size: ${result.width}pt ${result.height}pt; margin: 0; }`));
       assert.equal((print.match(/<text /g) || []).length, result.commands.filter(c => c.kind === 'text' && c.text).length);
@@ -53,6 +87,31 @@ test('all adjustment combinations fit maximum samples within exact margins and u
   }
   assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'small').fontSize, 14.4);
   assert.throws(() => invoicePdf({ ...order, items: Array.from({length: 120}, () => order.items[0]) }, 'small'), /cannot fit/);
+});
+
+test('representative mixed product names and all adjustments fit portrait paper without splitting adjustment lines', () => {
+  const names = ['C/R/S/ZXL', 'Coke Tall 8oz', 'Sprite 8oz', 'Royal 8oz', 'Cobra Green', 'Gatorade',
+    'Mountain Dew', 'Pepsi 8oz', 'Cobra Yellow', 'Red Horse 1L', 'Sprite Kasalo', 'Grande',
+    'Cobra Red', 'Royal Kasalo', 'Coke Mismo', 'Pepsi 1L', 'Sting', 'Mirinda', '7 Up',
+    'RC Cola', 'Summit', 'Wilkins', 'Absolute', 'Zesto'];
+  for (const [paper, count] of [['small', 6], ['medium', 10], ['large', 24]]) {
+    const items = names.slice(0, count).map((productName, index) => ({ productName, quantity: 2 + index % 3, casePrice: 200 + index * 7 }));
+    const data = { ...order, customer: { name: 'Ana Store' }, items, containerDepositTotal: 200,
+      containerRefundTotal: 100, previousBalanceTotal: 500, grandTotal: items.reduce((sum, item) => sum + item.quantity * item.casePrice, 600) };
+    const result = layoutInvoice(data, paper);
+    assert.ok(result, paper);
+    const texts = result.commands.filter(c => c.kind === 'text');
+    const deposit = texts.find(c => c.text === 'Deposit/Returns');
+    const balance = texts.find(c => c.text === 'Previous Balance');
+    assert.ok(deposit && balance, paper);
+    assert.equal(deposit.y, texts.find(c => c.text === '+200 / -100').y);
+    assert.equal(balance.y, texts.find(c => c.text === '+500').y);
+    // Every item has an individual numeric price/quantity on the same row;
+    // long names may wrap but may not be omitted.
+    const productRows = texts.filter(c => c.align === 'center' && c.size === result.secondaryFontSize && /^\d+$/.test(c.text));
+    assert.equal(productRows.length, count);
+    assert.equal(texts.at(-1).text, invoicePrintRows(data).total);
+  }
 });
 
 test('styled Excel serializes return lines, numeric deductions, totals, and valid summary merges', () => {
