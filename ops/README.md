@@ -85,6 +85,20 @@ If the intended commit has already been pulled and you want to deploy it without
 
 After success, open **http://127.0.0.1:5000**, press **Ctrl+F5**, sign in, and verify inventory/invoice data. This updater is for an existing installation; use the setup procedure above on a new Surface.
 
+## Invoice printing and inventory summary (migration 032)
+
+Deploy with the existing updater above. It backs up the database before applying the new migration; no manual SQL or production data reset is needed. For a manually managed development database, run `npm run db:migrate` from `mobileBackend` after configuring the intended database connection. Never run test-data reset scripts against the client database.
+
+On the Surface:
+
+1. Open Invoices, choose an invoice, and check **Prepare paper size** directly above the export controls. The recommended size is based on product count and measured layout; the operator can choose a different size. PDF export is blocked if the content cannot fit readably.
+2. Choose **Export PDF** and open the downloaded file in a PDF viewer. Select the Brother DCP-L2640DW, the matching custom paper size and orientation, and **Actual size / 100%** (not Fit or Shrink). Invoice dimensions are width × height, with 0.25-inch top/left and 0.75-inch bottom/right margins. The maximum nominal font size is 14.4 pt (0.2 inch); invoices reduce to a minimum of 8 pt as necessary. PDF text uses standard Helvetica and Western Latin encoding; unsupported characters trigger an export error rather than silently disappearing.
+3. Printer compatibility: Brother's specifications list a manual-feed custom paper width of 3–8.5 inches and length of 5–14 inches. Small (4.25 × 2.75) and Medium (4.25 × 3.75) are outside those limits in either feed orientation. Large (4.25 × 5.5) and Letter are within the dimensional specifications, but actual driver availability, margins, media weight, orientation, and reliable feeding must still be tested. Do not feed unsupported media. Keep the requested PDF sizes unchanged until the client approves a supported alternative. See [Brother paper specifications](https://support.brother.com/g/b/faqend.aspx?c=us&faqid=faq00000080_063&lang=en&prod=dcpl2640dw_us_as) or the model-specific Brother online user guide.
+4. After successful PDF/Excel export, the invoice should show **Printed**. Reload the app and verify that the flag persists; combine date, payment and printing filters. A browser download handoff or completed native share counts as export, not proof of physical printing. If status saving fails after file creation, the app reports that separately. The full invoice number remains in the app; the PDF shows its short number and separate date. Final totals come from the server's existing rounding logic, with no printed rounding line.
+5. On Inventory, choose **Inventory Summary**. The PDF contains all active products in inventory order and physical stock quantities (including zero and half cases), on a single Letter page. Print at actual size on Letter. No product is excluded because of a screen filter. If one readable page is impossible, export reports an error rather than dropping rows.
+
+Before accepting the release, check products-only and all deposit/return/previous-balance combinations, maximum-line invoices, manual paper override, failed export status, re-export, date/payment/printing filter combinations, and stock quantities against the live data. Verify the modal at desktop and mobile widths, including scrolling while the footer remains visible. Print a Large and Letter proof on the actual printer; Small and Medium require a supported media workflow approved by the client.
+
 ## 4. Back up and restore
 
 Create a local custom-format backup:
