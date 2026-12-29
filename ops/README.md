@@ -99,6 +99,12 @@ On the Surface:
 
 Before accepting the release, check products-only and all deposit/return/previous-balance combinations, maximum-line invoices, manual paper override, failed export status, re-export, date/payment/printing filter combinations, and stock quantities against the live data. Verify the modal at desktop and mobile widths, including scrolling while the footer remains visible. Print a Large and Letter proof on the actual printer; Small and Medium require a supported media workflow approved by the client.
 
+## Split payments (migration 033)
+
+Deploy with the same updater; it backs up the client database and applies migration 033 before publishing the web build. Existing receipts, balances, credit, and reporting remain unchanged. On a dispatched invoice or customer balance, select **Record payment**, then **Split Payment**, and enter positive amounts for at least two of Cash, GCash, and Bank Transfer. Leave unused methods blank or zero. Review the total and remaining balance before confirming. A single submission saves separate receipts together; the existing GCash and Bank Transfer histories use actual receipts, and dashboard sales continue to use invoice-applied amounts by method (excluding excess credit). Any overpayment follows the existing customer credit policy. If a balance remains, use **Record payment** again for a single or another split payment when the customer pays later.
+
+Validate on a disposable development database before deploying. Check partial and full payments, split overpayment, retries, follow-up payments, payment histories and summary totals, and undispatched invoices. Never run database integration tests using the client's database credentials.
+
 ## 4. Back up and restore
 
 Create a local custom-format backup:
