@@ -115,9 +115,10 @@ test('GCash and Bank Transfer summaries independently reconcile original receipt
     const received = receipts.reduce((sum, p) => sum + Math.round(p.amountReceived * 100), 0);
     const applied = receipts.reduce((sum, p) => sum + p.allocations.reduce((a, row) => a + Math.round(row.amountApplied * 100), 0), 0);
     await page.getByRole('button', { name: `Open ${method} transactions`, exact: true }).click();
-    for (const [label, value] of [['Total Received', received], ['Invoice Payments', applied], ['Excess Payments', received - applied]]) {
+    for (const [label, value] of [['Total Payments Received', received], ['Excess Payments', received - applied]]) {
       await expect(page.getByText(label, { exact: true }).locator('..').getByText(peso(value / 100), { exact: true })).toBeVisible();
     }
+    await expect(page.getByText('Invoice Payments', { exact: true })).not.toBeVisible();
     await page.getByRole('button', { name: 'Back to balances', exact: true }).click();
   }
 });

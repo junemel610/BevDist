@@ -24,8 +24,7 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
         ListHeaderComponent={(
           <View style={styles.header}>
             <View style={styles.summary}>
-              <Summary label="Total Received" value={totals.received} />
-              <Summary label="Invoice Payments" value={totals.applied} />
+              <Summary label="Total Payments Received" value={totals.received} />
               <Summary label="Excess Payments" value={totals.excess} />
             </View>
           </View>

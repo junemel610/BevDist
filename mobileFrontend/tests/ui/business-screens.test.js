@@ -293,8 +293,8 @@ test('GCash page excludes other methods and reconciles allocated and unallocated
   expect(screen.getByText('₱20 excess payment')).toBeOnTheScreen();
   expect(screen.getByText('₱50 excess payment')).toBeOnTheScreen();
   expect(screen.getByText(/No invoice allocation/)).toBeOnTheScreen();
-  expect(screen.getByLabelText('Total Received: ₱170')).toBeOnTheScreen();
-  expect(screen.getByLabelText('Invoice Payments: ₱100')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Total Payments Received: ₱170')).toBeOnTheScreen();
+  expect(screen.queryByText('Invoice Payments', { exact: true })).not.toBeOnTheScreen();
   expect(screen.getByLabelText('Excess Payments: ₱70')).toBeOnTheScreen();
 });
 
@@ -317,8 +317,8 @@ test('Balance Tracker opens Bank Transfer history and counts a multi-invoice rec
   expect(screen.getAllByText('Bank customer')).toHaveLength(2);
   expect(screen.queryByText('GCash customer')).toBeNull();
   expect(screen.getByText('₱20 excess payment')).toBeOnTheScreen();
-  expect(screen.getByLabelText('Total Received: ₱120')).toBeOnTheScreen();
-  expect(screen.getByLabelText('Invoice Payments: ₱100')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Total Payments Received: ₱120')).toBeOnTheScreen();
+  expect(screen.queryByText('Invoice Payments', { exact: true })).not.toBeOnTheScreen();
   expect(screen.getByLabelText('Excess Payments: ₱20')).toBeOnTheScreen();
 });
 
