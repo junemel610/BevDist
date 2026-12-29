@@ -82,7 +82,7 @@ HTTP errors: 400 invalid input, 401 unauthenticated, 404 unknown record/route, 4
 
 When a new invoice is created, the outstanding remainder of that customer's dispatched invoices is carried forward into it. Source invoices remain in history, and append-only `invoice_balance_transfers` rows preserve the chain. Cancelling an unpaid invoice restores carried balances to their source invoices. `salesTotal` excludes carried balances so reports do not count earlier sales twice.
 
-A receipt with no allocations appears in canonical `payments` and customer credit, not in the compatibility invoice-payment list. Use canonical receipts for Cash Received. Use allocation amounts for Cash Applied. Credit Used is a separate settlement metric. Historical invoice snapshots remain available when a customer/product is archived.
+A receipt with no allocations appears in canonical `payments` and customer credit, not in the compatibility invoice-payment list. GCash and Bank Transfer histories use canonical receipts for Total Received, sum actual allocations for Invoice Payments, and calculate Excess Payments as the difference (historical credit issued, not the remaining available credit). Their histories include receipts without invoice allocations and use the compatibility ledger only for historical invoice/customer labels. Credit Used is a separate settlement metric. Historical invoice snapshots remain available when a customer/product is archived.
 
 Database payment codes `CASH`, `GCASH`, `BANK_TRANSFER` map to the frontend labels `Cash`, `GCash`, `Bank Transfer`. Invoice lifecycle is derived: cancelled first; otherwise completed when dispatched and either paid or carried forward; otherwise pending. Balance status is separate from invoice lifecycle.
 

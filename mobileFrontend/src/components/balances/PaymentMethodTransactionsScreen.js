@@ -5,21 +5,13 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useApp } from '../../context/AppContext';
 import theme from '../../styles/theme';
 import { PageHeader } from '../ui/PageHeader';
+import { paymentMethodHistory } from './paymentMethodHistory';
 
 const formatPeso = amount => `₱${Number(amount ?? 0).toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
 
 export function PaymentMethodTransactionsScreen({ method, title, description, icon, emptyTitle, emptyDescription, onBack }) {
-  const { paymentTransactions } = useApp();
-  const transactions = useMemo(() => paymentTransactions
-    .filter(payment => payment.method === method)
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date)), [paymentTransactions, method]);
-  const totals = useMemo(() => transactions.reduce((result, payment) => {
-    result.received += payment.amountReceived;
-    result.applied += payment.amountApplied;
-    result.excess += payment.excess;
-    return result;
-  }, { received: 0, applied: 0, excess: 0 }), [transactions]);
+  const { payments, paymentTransactions, customers, orders } = useApp();
+  const { transactions, totals } = useMemo(() => paymentMethodHistory(payments, paymentTransactions, customers, orders, method), [payments, paymentTransactions, customers, orders, method]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
@@ -32,9 +24,9 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
         ListHeaderComponent={(
           <View style={styles.header}>
             <View style={styles.summary}>
-              <Summary label="Received" value={totals.received} />
-              <Summary label="Applied" value={totals.applied} />
-              <Summary label="Credit" value={totals.excess} />
+              <Summary label="Total Received" value={totals.received} />
+              <Summary label="Invoice Payments" value={totals.applied} />
+              <Summary label="Excess Payments" value={totals.excess} />
             </View>
           </View>
         )}
@@ -45,10 +37,13 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
             </View>
             <View style={styles.copy}>
               <Text style={styles.customer}>{item.customerName}</Text>
-              <Text style={styles.meta}>{item.invoiceNumber} · {item.date}</Text>
-              {item.excess > 0 ? <Text style={styles.creditText}>{formatPeso(item.excess)} credit for next invoice</Text> : null}
+              <Text style={styles.meta}>{item.unallocated ? 'No invoice allocation' : item.invoiceNumber} · {item.date}</Text>
+              {item.excess > 0 ? <Text style={styles.creditText}>{formatPeso(item.excess)} excess payment</Text> : null}
             </View>
-            <Text style={styles.amount}>{formatPeso(item.amountApplied)}</Text>
+            <View style={styles.amountColumn}>
+              <Text style={styles.amount}>{formatPeso(item.unallocated ? item.amountReceived : item.amountApplied)}</Text>
+              <Text style={styles.meta}>{item.unallocated ? 'Payment received' : 'Invoice payment'}</Text>
+            </View>
           </View>
         )}
         ListEmptyComponent={(
@@ -65,7 +60,7 @@ export function PaymentMethodTransactionsScreen({ method, title, description, ic
 
 function Summary({ label, value }) {
   return (
-    <View style={styles.summaryItem}>
+    <View style={styles.summaryItem} accessibilityLabel={`${label}: ${formatPeso(value)}`}>
       <Text style={styles.summaryLabel}>{label}</Text>
       <Text style={styles.summaryValue}>{formatPeso(value)}</Text>
     </View>
@@ -86,6 +81,7 @@ const styles = StyleSheet.create({
   customer: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.semibold },
   meta: { color: theme.colors.textLight, fontSize: theme.fontSize.xs },
   creditText: { color: theme.colors.primary, fontSize: theme.fontSize.xs },
+  amountColumn: { alignItems: 'flex-end', maxWidth: '45%' },
   amount: { color: theme.colors.text, fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold },
   separator: { height: theme.spacing.sm },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm, padding: theme.spacing.xl },

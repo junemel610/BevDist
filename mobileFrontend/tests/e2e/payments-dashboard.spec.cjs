@@ -94,3 +94,30 @@ test('customer profile editing persists and credit search handles empty results'
   await expect(activeText(page, data.customer.name)).toBeVisible();
   await expect(activeText(page, '₱25')).toBeVisible();
 });
+
+
+test('GCash and Bank Transfer summaries independently reconcile original receipts and invoice allocations', async ({ page, request }) => {
+  const data = await business(request);
+  // Create both invoices before dispatching either, so no outstanding balance is carried forward.
+  const first = await data.invoice(), second = await data.invoice();
+  await data.post(`/invoices/${first.id}/deliver`, {});
+  await data.post(`/invoices/${second.id}/deliver`, {});
+  await data.post(`/customers/${data.customer.id}/payments`, { amountReceived: 125, method: 'GCash', requestKey: randomUUID() });
+  await data.post(`/customers/${data.customer.id}/payments`, { amountReceived: 100.25, method: 'Bank Transfer', requestKey: randomUUID() });
+  const snapshot = await data.snapshot();
+  const customerReceipts = snapshot.payments.filter(p => p.customerId === data.customer.id);
+  expect(customerReceipts.find(p => p.method === 'GCash').allocations).toHaveLength(2);
+  expect(customerReceipts.find(p => p.method === 'Bank Transfer').allocations[0].amountApplied).toBe(75);
+  await signIn(page);
+  await tab(page, 'Balance');
+  for (const method of ['GCash', 'Bank Transfer']) {
+    const receipts = snapshot.payments.filter(p => p.method === method);
+    const received = receipts.reduce((sum, p) => sum + Math.round(p.amountReceived * 100), 0);
+    const applied = receipts.reduce((sum, p) => sum + p.allocations.reduce((a, row) => a + Math.round(row.amountApplied * 100), 0), 0);
+    await page.getByRole('button', { name: `Open ${method} transactions`, exact: true }).click();
+    for (const [label, value] of [['Total Received', received], ['Invoice Payments', applied], ['Excess Payments', received - applied]]) {
+      await expect(page.getByText(label, { exact: true }).locator('..').getByText(peso(value / 100), { exact: true })).toBeVisible();
+    }
+    await page.getByRole('button', { name: 'Back to balances', exact: true }).click();
+  }
+});

@@ -277,21 +277,36 @@ test('customer credits are searchable and balances link to the full list', async
   expect(screen.getByText('No matching customers.')).toBeOnTheScreen();
 });
 
-test('GCash page excludes cash receipts and retains excess credit', async () => {
+test('GCash page excludes other methods and reconciles allocated and unallocated receipts', async () => {
+  app.payments = [
+    { id: 'g', customerId: 'customer-1', date: '2026-10-24', method: 'GCash', amountReceived: 120, allocations: [{ invoiceId: 'ig', amountApplied: 100 }] },
+    { id: 'g2', customerId: 'customer-1', date: '2026-10-25', method: 'GCash', amountReceived: 50, allocations: [] },
+    { id: 'c', customerId: 'other', date: '2026-10-24', method: 'Cash', amountReceived: 10, allocations: [{ invoiceId: 'ic', amountApplied: 10 }] },
+  ];
   app.paymentTransactions = [
-    { id: 'g', customerName: 'GCash customer', invoiceNumber: 'INV-G', date: '2026-10-24', method: 'GCash', amountApplied: 100, amountReceived: 120, excess: 20 },
-    { id: 'c', customerName: 'Cash customer', invoiceNumber: 'INV-C', date: '2026-10-24', method: 'Cash', amountApplied: 10, amountReceived: 10, excess: 0 },
+    { id: 'g:ig', customerName: 'GCash customer', invoiceNumber: 'INV-G', date: '2026-10-24', method: 'GCash', amountApplied: 100, amountReceived: 120, excess: 20 },
+    { id: 'c:ic', customerName: 'Cash customer', invoiceNumber: 'INV-C', date: '2026-10-24', method: 'Cash', amountApplied: 10, amountReceived: 10, excess: 0 },
   ];
   await render(<GCashTransactionsScreen />);
   expect(screen.getByText('GCash customer')).toBeOnTheScreen();
   expect(screen.queryByText('Cash customer')).not.toBeOnTheScreen();
-  expect(screen.getByText('₱20 credit for next invoice')).toBeOnTheScreen();
+  expect(screen.getByText('₱20 excess payment')).toBeOnTheScreen();
+  expect(screen.getByText('₱50 excess payment')).toBeOnTheScreen();
+  expect(screen.getByText(/No invoice allocation/)).toBeOnTheScreen();
+  expect(screen.getByLabelText('Total Received: ₱170')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Invoice Payments: ₱100')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Excess Payments: ₱70')).toBeOnTheScreen();
 });
 
-test('Balance Tracker opens Bank Transfer history and excludes other payment methods', async () => {
+test('Balance Tracker opens Bank Transfer history and counts a multi-invoice receipt once', async () => {
+  app.payments = [
+    { id: 'bank', customerId: 'customer-1', date: '2026-10-24', method: 'Bank Transfer', amountReceived: 120, allocations: [{ invoiceId: 'i1', amountApplied: 40 }, { invoiceId: 'i2', amountApplied: 60 }] },
+    { id: 'gcash', customerId: 'other', date: '2026-10-24', method: 'GCash', amountReceived: 50, allocations: [{ invoiceId: 'ig', amountApplied: 50 }] },
+  ];
   app.paymentTransactions = [
-    { id: 'bank', customerName: 'Bank customer', invoiceNumber: 'INV-BANK', date: '2026-10-24', method: 'Bank Transfer', amountApplied: 100, amountReceived: 120, excess: 20 },
-    { id: 'gcash', customerName: 'GCash customer', invoiceNumber: 'INV-GCASH', date: '2026-10-24', method: 'GCash', amountApplied: 50, amountReceived: 50, excess: 0 },
+    { id: 'bank:i1', customerName: 'Bank customer', invoiceNumber: 'INV-BANK-1', date: '2026-10-24', method: 'Bank Transfer', amountApplied: 40, amountReceived: 40, excess: 0 },
+    { id: 'bank:i2', customerName: 'Bank customer', invoiceNumber: 'INV-BANK-2', date: '2026-10-24', method: 'Bank Transfer', amountApplied: 60, amountReceived: 80, excess: 20 },
+    { id: 'gcash:ig', customerName: 'GCash customer', invoiceNumber: 'INV-GCASH', date: '2026-10-24', method: 'GCash', amountApplied: 50, amountReceived: 50, excess: 0 },
   ];
   const rendered = await render(<BalancesScreen navigation={navigation} />);
   await userEvent.press(screen.getByRole('button', { name: 'Open Bank Transfer transactions' }));
@@ -299,9 +314,12 @@ test('Balance Tracker opens Bank Transfer history and excludes other payment met
   await rendered.unmount();
   await render(<BankTransferTransactionsScreen />);
   expect(screen.getByText('Bank Transfer transactions')).toBeOnTheScreen();
-  expect(screen.getByText('Bank customer')).toBeOnTheScreen();
+  expect(screen.getAllByText('Bank customer')).toHaveLength(2);
   expect(screen.queryByText('GCash customer')).toBeNull();
-  expect(screen.getByText('₱20 credit for next invoice')).toBeOnTheScreen();
+  expect(screen.getByText('₱20 excess payment')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Total Received: ₱120')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Invoice Payments: ₱100')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Excess Payments: ₱20')).toBeOnTheScreen();
 });
 
 test('dashboard shows payment methods and quick create opens the invoice modal route', async () => {
