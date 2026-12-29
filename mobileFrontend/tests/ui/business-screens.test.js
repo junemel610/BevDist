@@ -120,13 +120,14 @@ test('invoice confirmation separates grand total and round-up from the product p
   expect(screen.queryByText(/0 returns deducted/)).toBeNull();
 });
 
-test('invoice details show delivery status and open a zero-valued oldest-first payment form', async () => {
+test('dispatched invoice details open a zero-valued oldest-first single payment form', async () => {
+  app.orders[0] = { ...app.orders[0], deliveryStatus: 'delivered', remainingBalance: 150 };
+  app.balances[0] = { ...app.balances[0], deliveryStatus: 'delivered' };
   await invoiceScreen();
-  expect(screen.getByText('Not dispatched')).toBeOnTheScreen();
   await userEvent.press(screen.getByRole('button', { name: /View details/ }));
   await userEvent.press(screen.getByRole('button', { name: 'Record payment' }));
   expect(screen.getByLabelText('Payment received in pesos')).toHaveDisplayValue('0');
-  expect(screen.getByText(/oldest invoices first/)).toBeOnTheScreen();
+  expect(screen.getByText(/oldest dispatched invoices first/)).toBeOnTheScreen();
   await fireEvent.changeText(screen.getByLabelText('Payment received in pesos'), '200');
   await userEvent.press(screen.getByRole('radio', { name: 'GCash' }));
   await userEvent.press(screen.getByRole('button', { name: 'Record payment' }));
@@ -232,6 +233,26 @@ test('inventory card separates case stock, selling price, and supplier cost with
   expect(screen.getByText('₱311 / case')).toBeOnTheScreen();
   expect(screen.getByText('Supplier cost')).toBeOnTheScreen();
   expect(screen.getByText('₱291 / case')).toBeOnTheScreen();
+});
+
+test('split payments preview remaining balance and send one combined request', async () => {
+  app.balances[0] = { ...app.balances[0], deliveryStatus: 'delivered' };
+  await render(<BalancesScreen navigation={navigation} />);
+  await userEvent.press(screen.getByRole('button', { name: /Record customer payment/ }));
+  await userEvent.press(screen.getByRole('radio', { name: 'Split Payment' }));
+  await fireEvent.changeText(screen.getByLabelText('Cash amount in pesos'), '40');
+  await userEvent.press(screen.getByRole('button', { name: 'Record payment', exact: true }));
+  expect(screen.getByText(/at least two payment methods/)).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('GCash amount in pesos'), '30');
+  await fireEvent.changeText(screen.getByLabelText('Bank Transfer amount in pesos'), '30');
+  expect(screen.getByText('Remaining after payment')).toBeOnTheScreen();
+  expect(screen.getByText('₱50')).toBeOnTheScreen();
+  await userEvent.press(screen.getByRole('button', { name: 'Record payment', exact: true }));
+  await confirm();
+  expect(app.recordSplitCustomerPayment).toHaveBeenCalledWith({ id: 'customer-1' }, [
+    { method: 'Cash', amountReceived: 40 }, { method: 'GCash', amountReceived: 30 }, { method: 'Bank Transfer', amountReceived: 30 },
+  ]);
+  expect(app.recordCustomerPayment).not.toHaveBeenCalled();
 });
 
 test('balances open payments at zero and prevent a zero-value submission', async () => {

@@ -123,6 +123,14 @@ export function AppProvider({ children }) {
     const applied = receipt.allocations.reduce((sum, a) => sum + a.amountApplied, 0);
     return { applied, excess: Math.round((receipt.amountReceived - applied) * 100) / 100 };
   }, [mutate]);
+  const recordSplitCustomerPayment = useCallback(async (customer, payments) => {
+    const { result, snapshot } = await mutate(() => live.current.splitPayment(customer, payments));
+    const ids = new Set(result.data.ids);
+    const receipts = snapshot.payments.filter(p => ids.has(p.id));
+    const receivedCents = receipts.reduce((sum, p) => sum + Math.round(p.amountReceived * 100), 0);
+    const appliedCents = receipts.reduce((sum, p) => sum + p.allocations.reduce((value, a) => value + Math.round(a.amountApplied * 100), 0), 0);
+    return { applied: appliedCents / 100, excess: (receivedCents - appliedCents) / 100 };
+  }, [mutate]);
   const addRestockRecord = useCallback(async (supplierOrDraft, items, returnedCases, newProducts = []) => {
     const supplier = typeof supplierOrDraft === 'string'
       ? suppliers.find(entry => entry.name === supplierOrDraft)
@@ -174,7 +182,7 @@ export function AppProvider({ children }) {
   const value = {
     ...data, isLoggedIn, currentUser, sessionMessage, busy, dataError, refreshData,
     login, logout, saveCustomer, createOrder, editPendingInvoice, updateOrderStatus, markInvoicePrinted,
-    recordCustomerPayment, addRestockRecord, editRestockRecord, addProduct, updateProductInventory, deleteProduct,
+    recordCustomerPayment, recordSplitCustomerPayment, addRestockRecord, editRestockRecord, addProduct, updateProductInventory, deleteProduct,
     getAvailableStock, getTodaySales, getPendingOrdersCount, getCompletedOrdersCount, getOutstandingBalance, getLowStockCount,
   };
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

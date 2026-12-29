@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocateAccountPayment, groupOpenCustomerBalances } from '../src/components/balances/customerAccounts.js';
+import { allocateAccountPayment, groupOpenCustomerBalances, getSplitPaymentInput } from '../src/components/balances/customerAccounts.js';
 
 const orders = [
   { id: 'old', date: '2026-06-10' },
@@ -47,4 +47,15 @@ test('payment above the account total applies to invoices and leaves excess as c
 test('invalid payment amounts and accounts without open invoices are rejected', () => {
   assert.equal(allocateAccountPayment(balances, orders, 0).valid, false);
   assert.equal(allocateAccountPayment([balances[3], balances[4]], orders, 50).valid, false);
+});
+
+test('split amounts ignore zero and blank methods, sum cents, and require multiple positive methods', () => {
+  assert.deepEqual(getSplitPaymentInput({ Cash: '100.10', GCash: '20.20', 'Bank Transfer': '' }), {
+    valid: true, total: 120.3, payments: [{ method: 'Cash', amountReceived: 100.1 }, { method: 'GCash', amountReceived: 20.2 }], error: '',
+  });
+  assert.equal(getSplitPaymentInput({ Cash: '100', GCash: '0' }).valid, false);
+  assert.equal(getSplitPaymentInput({ Cash: '100', GCash: '-1' }).valid, false);
+  assert.equal(getSplitPaymentInput({ Cash: '100', GCash: '1.001' }).valid, false);
+  assert.equal(getSplitPaymentInput({ Cash: '9999999999.99', GCash: '0.01' }).valid, false);
+  assert.equal(getSplitPaymentInput({ Cash: '1', GCash: '2', 'Bank Transfer': '3' }).total, 6);
 });

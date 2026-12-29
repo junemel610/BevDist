@@ -28,6 +28,7 @@ export const invoicesAPI = {
 
 export const paymentsAPI = {
   create: (customerId, data) => apiClient.post(`/customers/${customerId}/payments`, data),
+  createSplit: (customerId, data) => apiClient.post(`/customers/${customerId}/payments/split`, data),
 };
 
 export const supplierOrdersAPI = {

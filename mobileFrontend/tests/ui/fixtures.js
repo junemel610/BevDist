@@ -12,6 +12,7 @@ export function appFixture(overrides = {}) {
     login: jest.fn().mockResolvedValue(), logout: jest.fn().mockResolvedValue(), refreshData: jest.fn().mockResolvedValue(),
     saveCustomer: jest.fn().mockResolvedValue(customer), createOrder: jest.fn().mockResolvedValue({ ...order, products: [product] }),
     editPendingInvoice: jest.fn().mockResolvedValue({ order, products: [product] }), updateOrderStatus: jest.fn().mockResolvedValue(true), markInvoicePrinted: jest.fn().mockResolvedValue(),
+    recordSplitCustomerPayment: jest.fn().mockResolvedValue({ applied: 100, excess: 0 }),
     recordCustomerPayment: jest.fn().mockResolvedValue({ applied: 150, excess: 50 }),
     addProduct: jest.fn().mockResolvedValue(product), updateProductInventory: jest.fn().mockResolvedValue(product), deleteProduct: jest.fn().mockResolvedValue(true),
     addRestockRecord: jest.fn().mockResolvedValue({ id: 'restock-1' }), ...overrides,

@@ -67,3 +67,20 @@ test('supplier receipt sends saved IDs or inline drafts and retains retry keys a
   assert.deepEqual(requests[1].returnedCases, returns);
   assert.equal(requests[1].supplierId, undefined);
 });
+
+test('split payments send one request, reuse a retry key, and get a fresh key for follow-up', async () => {
+  const { api, live } = setup();
+  const calls = [];
+  api.paymentsAPI.createSplit = async (...args) => {
+    calls.push(args);
+    if (calls.length === 1) throw new Error('Response lost');
+    return { data: { ids: ['a', 'b'] } };
+  };
+  const payments = [{ method: 'Cash', amountReceived: 100 }, { method: 'GCash', amountReceived: 50 }];
+  await assert.rejects(live.splitPayment({ id: 'customer' }, payments));
+  await live.splitPayment({ id: 'customer' }, payments);
+  await live.splitPayment({ id: 'customer' }, payments);
+  assert.deepEqual(calls[0], calls[1]);
+  assert.deepEqual(calls[1], ['customer', { payments, requestKey: 'key-1' }]);
+  assert.notEqual(calls[2][1].requestKey, calls[1][1].requestKey);
+});

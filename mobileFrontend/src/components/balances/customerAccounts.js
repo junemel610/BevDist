@@ -51,22 +51,44 @@ export function allocateAccountPayment(balances, orders, amount) {
       && Number(balance.remainingBalance) > 0)
     .slice()
     .sort((a, b) => compareInvoiceAge(a, b, ordersById));
-  const totalDue = openBalances.reduce((sum, balance) => sum + Number(balance.remainingBalance), 0);
+  const totalDue = openBalances.reduce((sum, balance) => sum + Math.round(Number(balance.remainingBalance) * 100), 0);
   if (!totalDue) return { valid: false, applied: 0, excess: 0, allocations: [] };
 
-  let amountLeft = payment;
+  const paymentCents = Math.round(payment * 100);
+  let amountLeft = paymentCents;
   const allocations = [];
   for (const balance of openBalances) {
     if (amountLeft <= 0) break;
-    const applied = Math.min(amountLeft, Number(balance.remainingBalance));
-    if (applied > 0) allocations.push({ balanceId: balance.id, invoiceNumber: balance.invoiceNumber, amount: applied });
+    const applied = Math.min(amountLeft, Math.round(Number(balance.remainingBalance) * 100));
+    if (applied > 0) allocations.push({ balanceId: balance.id, invoiceNumber: balance.invoiceNumber, amount: applied / 100 });
     amountLeft -= applied;
   }
-  const applied = Math.min(payment, totalDue);
+  const applied = Math.min(paymentCents, totalDue);
   return {
     valid: applied > 0,
-    applied,
-    excess: Math.max(0, payment - totalDue),
+    applied: applied / 100,
+    excess: Math.max(0, paymentCents - totalDue) / 100,
     allocations,
   };
+}
+
+export function getSplitPaymentInput(amounts) {
+  const methods = ['Cash', 'GCash', 'Bank Transfer'];
+  const payments = [];
+  let cents = 0;
+  for (const method of methods) {
+    const input = String(amounts[method] ?? '').trim();
+    if (!input) continue;
+    if (!/^\d+(\.\d{1,2})?$/.test(input) || Number(input) > 9999999999.99) {
+      return { valid: false, total: 0, payments: [], error: 'Enter valid amounts with up to two decimal places.' };
+    }
+    const amountCents = Math.round(Number(input) * 100);
+    if (amountCents > 0) {
+      payments.push({ method, amountReceived: amountCents / 100 });
+      cents += amountCents;
+    }
+  }
+  const error = cents > 999999999999 ? 'Combined payment exceeds the maximum amount.'
+    : payments.length < 2 ? 'Enter positive amounts for at least two payment methods.' : '';
+  return { valid: !error, total: cents / 100, payments, error };
 }

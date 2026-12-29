@@ -35,6 +35,8 @@ export function createLiveData(api, randomUUID) {
     transition: (id, status) => status === 'cancelled' ? api.invoicesAPI.cancel(id, 'Cancelled by operator') : api.invoicesAPI.deliver(id),
     payment: (customer, amountReceived, method) => keyed('payment', { customerId: customer.id || customer.customerId, amountReceived, method },
       ({ customerId, ...input }) => api.paymentsAPI.create(customerId, input)),
+    splitPayment: (customer, payments) => keyed('split-payment', { customerId: customer.id || customer.customerId, payments },
+      ({ customerId, ...input }) => api.paymentsAPI.createSplit(customerId, input)),
     restock: (supplier, items, returnedCases, newProducts = []) => {
       const input = {
         ...(supplier.id ? { supplierId: supplier.id } : { newSupplier: { name: supplier.name, contact: supplier.contact, address: supplier.address } }),
