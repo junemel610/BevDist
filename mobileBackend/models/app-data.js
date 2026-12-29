@@ -24,9 +24,9 @@ async function loadAppData(pool) {
     const casePackTypeByCode = Object.fromEntries(allCasePackTypes.map(type => [type.code, {
       id: type.code, code: type.code, label: type.label, unitsPerCase: Number(type.units_per_case), family: type.family,
     }]));
-    const invoices = await rows(`SELECT *, (created_at AT TIME ZONE 'Asia/Manila')::date::text AS date,
+    const invoices = await rows(`SELECT summary.*, coalesce(print_status.printed, false) AS printed, (created_at AT TIME ZONE 'Asia/Manila')::date::text AS date,
       (delivered_at AT TIME ZONE 'Asia/Manila')::date::text AS delivered_date, due_date::text AS due
-      FROM invoice_summary ORDER BY created_at DESC,id`);
+      FROM invoice_summary summary LEFT JOIN invoice_print_status print_status ON print_status.invoice_id=summary.id ORDER BY created_at DESC,id`);
     const items = group(await rows('SELECT * FROM invoice_items WHERE is_active ORDER BY created_at,id'), 'invoice_id');
     const returns = group(await rows('SELECT * FROM invoice_container_returns WHERE is_active ORDER BY created_at,id'), 'invoice_id');
     const payments = await rows(`SELECT p.*, (received_at AT TIME ZONE 'Asia/Manila')::date::text AS date FROM payments p ORDER BY received_at,id`);
@@ -84,7 +84,7 @@ async function loadAppData(pool) {
         }])),
       })),
       orders: invoices.map(row => ({
-        id: row.id, invoiceNumber: row.invoice_number, orderNumber: row.invoice_number,
+        id: row.id, invoiceNumber: row.invoice_number, orderNumber: row.invoice_number, printed: row.printed,
         customerId: row.customer_id,
         customer: { id: row.customer_id, name: row.customer_name_snapshot, contact: row.customer_contact_snapshot, address: row.customer_address_snapshot },
         items: (items[row.id] || []).map(item => ({ ...caseItem(item), stockQuantity: Number(item.quantity_cases), casePrice: Number(item.case_price_snapshot) })),

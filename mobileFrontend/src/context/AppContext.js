@@ -115,6 +115,7 @@ export function AppProvider({ children }) {
     const { snapshot } = await mutate(() => live.current.editInvoice(id, items, containerReturns));
     return { order: snapshot.orders.find(o => o.id === id), products: snapshot.products };
   }, [mutate]);
+  const markInvoicePrinted = useCallback(async id => { await mutate(() => live.current.markInvoicePrinted(id)); }, [mutate]);
   const updateOrderStatus = useCallback(async (id, status) => { await mutate(() => live.current.transition(id, status)); return true; }, [mutate]);
   const recordCustomerPayment = useCallback(async (customer, amount, method = PAYMENT_METHOD.CASH) => {
     const { result, snapshot } = await mutate(() => live.current.payment(customer, amount, method));
@@ -172,7 +173,7 @@ export function AppProvider({ children }) {
 
   const value = {
     ...data, isLoggedIn, currentUser, sessionMessage, busy, dataError, refreshData,
-    login, logout, saveCustomer, createOrder, editPendingInvoice, updateOrderStatus,
+    login, logout, saveCustomer, createOrder, editPendingInvoice, updateOrderStatus, markInvoicePrinted,
     recordCustomerPayment, addRestockRecord, editRestockRecord, addProduct, updateProductInventory, deleteProduct,
     getAvailableStock, getTodaySales, getPendingOrdersCount, getCompletedOrdersCount, getOutstandingBalance, getLowStockCount,
   };

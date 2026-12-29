@@ -199,4 +199,12 @@ async function transitionInvoice(pool, invoiceId, action, reason = '') {
 }
 
 
-module.exports = { createInvoice, editInvoice, transitionInvoice };
+async function markInvoicePrinted(pool, invoiceId) {
+  const result = await pool.query(`INSERT INTO invoice_print_status (invoice_id, printed)
+    SELECT id, true FROM invoices WHERE id = $1
+    ON CONFLICT (invoice_id) DO UPDATE SET printed = true RETURNING invoice_id`, [invoiceId]);
+  if (!result.rowCount) throw new HttpError(404, 'Invoice not found');
+  return result.rows[0].invoice_id;
+}
+
+module.exports = { createInvoice, editInvoice, transitionInvoice, markInvoicePrinted };

@@ -31,6 +31,7 @@ export function createLiveData(api, randomUUID) {
       containerReturns,
     }, input => api.invoicesAPI.create(input)),
     editInvoice: (id, items, containerReturns) => api.invoicesAPI.update(id, { ...(containerReturns === undefined ? {} : { containerReturns }), items: items.map(({ productId, packId, quantity }) => ({ productId, packId, quantity })) }),
+    markInvoicePrinted: id => api.invoicesAPI.markPrinted(id),
     transition: (id, status) => status === 'cancelled' ? api.invoicesAPI.cancel(id, 'Cancelled by operator') : api.invoicesAPI.deliver(id),
     payment: (customer, amountReceived, method) => keyed('payment', { customerId: customer.id || customer.customerId, amountReceived, method },
       ({ customerId, ...input }) => api.paymentsAPI.create(customerId, input)),

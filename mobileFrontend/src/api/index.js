@@ -21,6 +21,7 @@ export const appDataAPI = {
 export const invoicesAPI = {
   create: data => apiClient.post('/invoices', data),
   update: (id, data) => apiClient.put(`/invoices/${id}`, data),
+  markPrinted: id => apiClient.post(`/invoices/${id}/printed`),
   deliver: id => apiClient.post(`/invoices/${id}/deliver`),
   cancel: (id, reason) => apiClient.post(`/invoices/${id}/cancel`, { reason }),
 };

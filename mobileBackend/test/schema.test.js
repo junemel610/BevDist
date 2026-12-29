@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { createPool, transaction } = require('../db/connection');
 const { migrate } = require('../db/migrate');
-const { createInvoice, editInvoice, transitionInvoice } = require('../services/invoiceService');
+const { createInvoice, editInvoice, transitionInvoice, markInvoicePrinted } = require('../services/invoiceService');
 const { recordPayment } = require('../services/paymentService');
 const { receiveSupplierOrder } = require('../services/supplierOrderService');
 const { loadAppData } = require('../models/app-data');
@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 30);
+  assert.equal((await migrate(pool)).length, 32);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -942,3 +942,16 @@ test('supplier HTTP validation rejects malformed inline drafts without persistin
   assert.equal(saved.products.filter(product => product.supplierId === supplier.id).length, 3);
   assert.deepEqual(saved.restockRecords.find(record => record.supplierId === supplier.id).returnedCases, []);
 }));
+
+
+test('printed status persists independently of invoice financial history', async () => {
+  const f = await fixture(), id = await invoice(f);
+  const read = async () => (await loadAppData(pool)).orders.find(order => order.id === id);
+  assert.equal((await read()).printed, false);
+  await transitionInvoice(pool, id, 'deliver');
+  const before = await read();
+  await markInvoicePrinted(pool, id);
+  await markInvoicePrinted(pool, id);
+  assert.deepEqual(await read(), { ...before, printed: true });
+  await assert.rejects(markInvoicePrinted(pool, randomUUID()), /Invoice not found/);
+});
