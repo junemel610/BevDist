@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as XLSX from '@redoper1/xlsx-js-style';
 import { invoiceWorkbook } from '../src/components/orders/invoiceDocuments.js';
 import { invoicePdf, layoutInvoice, invoicePrintRows, INVOICE_PAPERS, shortInvoiceNumber } from '../src/components/orders/invoiceLayout.js';
-import { textWidth } from '../src/components/documents/pdfLayout.js';
+import { onePagePrintHtml, textWidth } from '../src/components/documents/pdfLayout.js';
 
 const order = {
   invoiceNumber: 'INV-TEST', date: '2026-10-24', customer: { name: 'Store <One>', address: 'Street', contact: '09123456789' },
@@ -46,6 +46,9 @@ test('all adjustment combinations fit maximum samples within exact margins and u
       assert.equal(invoicePrintRows(data).extra.length, Number(Boolean(mask & 3)) + Number(Boolean(mask & 4)));
       assert.equal(result.commands.at(-1).text, invoicePrintRows(data).total);
       assert.match(invoicePdf(data, paper), /\/Count 1/);
+      const print = onePagePrintHtml(result);
+      assert.ok(print.includes(`@page { size: ${result.width}pt ${result.height}pt; margin: 0; }`));
+      assert.equal((print.match(/<text /g) || []).length, result.commands.filter(c => c.kind === 'text' && c.text).length);
     }
   }
   assert.equal(layoutInvoice({ ...order, containerRefundTotal: 0 }, 'small').fontSize, 14.4);
@@ -108,4 +111,14 @@ test('PDF and Excel group supplier lines for every invoice status without changi
     assert.equal(rows.find(row => row[0] === 'GRAND TOTAL')[3], order.grandTotal);
     assert.deepEqual(data.items, items);
   }
+});
+
+
+test('browser print escapes customer and product labels instead of interpreting them as markup', () => {
+  const data = { ...order, customer: { name: 'Store <One> & Two' }, items: [{ ...order.items[0], productName: '<script>' }] };
+  const html = onePagePrintHtml(layoutInvoice(data, 'medium'));
+  assert.ok(html.includes('&lt;One&gt;'));
+  assert.ok(html.includes('&amp;'));
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(!html.includes('<script>'));
 });

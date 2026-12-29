@@ -1,11 +1,15 @@
 import { Buffer } from 'buffer';
 import { Platform } from 'react-native';
+import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as XLSX from '@redoper1/xlsx-js-style';
-import { exportInvoicePdf, exportInvoiceExcel } from '../../src/components/orders/invoiceExport';
+import { exportInvoicePdf, exportInvoiceExcel, printInvoice } from '../../src/components/orders/invoiceExport';
+import { printWebDocument } from '../../src/components/documents/printWebDocument';
 import { appFixture } from './fixtures';
 
+jest.mock('expo-print', () => ({ printAsync: jest.fn() }));
+jest.mock('../../src/components/documents/printWebDocument', () => ({ printWebDocument: jest.fn() }));
 jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(), shareAsync: jest.fn() }));
 jest.mock('expo-file-system/legacy', () => ({ documentDirectory: 'file:///documents/', cacheDirectory: 'file:///cache/', writeAsStringAsync: jest.fn() }));
 jest.mock('@redoper1/xlsx-js-style', () => ({ ...jest.requireActual('@redoper1/xlsx-js-style'), writeFile: jest.fn() }));
@@ -60,4 +64,26 @@ test('web Excel uses the browser download, not native file sharing', async () =>
 test('export filenames cannot escape the app document directory', async () => {
   await exportInvoicePdf({ ...order, invoiceNumber: '../../unsafe/invoice' }, balance);
   expect(FileSystem.writeAsStringAsync.mock.calls[0][0]).toBe('file:///documents/invoice-------unsafe-invoice.pdf');
+});
+
+
+test('native Print opens the system dialog using the same one-page PDF', async () => {
+  await printInvoice(order, [], 'large');
+  const uri = Print.printAsync.mock.calls[0][0].uri;
+  expect(uri).toMatch(/^data:application\/pdf;base64,/);
+  expect(Buffer.from(uri.split(',')[1], 'base64').toString('ascii')).toContain('/MediaBox [0 0 306 396]');
+  expect(Sharing.shareAsync).not.toHaveBeenCalled();
+});
+
+test('web Print hands off a measured page, not the surrounding app UI', async () => {
+  jest.replaceProperty(Platform, 'OS', 'web');
+  await printInvoice(order, [], 'medium');
+  const html = printWebDocument.mock.calls[0][0];
+  expect(html).toContain('@page { size: 306pt 270pt; margin: 0; }');
+  expect(html).toContain('viewBox="0 0 306 270"');
+  expect(html).toContain('Mila&#39;s Store');
+  expect(html).not.toContain('Export PDF');
+  expect(Print.printAsync).not.toHaveBeenCalled();
+  await expect(printInvoice({ ...order, items: Array(120).fill(order.items[0]) }, [], 'small')).rejects.toThrow('cannot fit');
+  expect(printWebDocument).toHaveBeenCalledTimes(1);
 });

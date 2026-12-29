@@ -50,3 +50,27 @@ test('inventory summary downloads one Letter-sized PDF', async ({ page, request 
   expect(pdf).toContain('/MediaBox [0 0 612 792]');
   expect(pdf).toContain('/Count 1');
 });
+
+
+test('Print Invoice opens the isolated print document and confirmation controls saved printing status', async ({ page, request }) => {
+  // Replace only the system print dialog, which cannot be automated in headless Chromium.
+  await page.addInitScript(() => {
+    if (window !== window.top) window.print = () => {
+      window.top.__invoicePrintHtml = document.documentElement.outerHTML;
+      window.dispatchEvent(new Event('afterprint'));
+    };
+  });
+  const { data, order } = await preview(page, request);
+  await page.getByRole('button', { name: 'Change invoice paper size' }).click();
+  await page.getByRole('button', { name: 'Paper size: Large' }).click();
+  const print = page.getByRole('button', { name: `Print ${order.invoiceNumber}`, exact: true });
+  await print.click();
+  const dialog = page.getByRole('alertdialog', { name: 'Confirm printing' });
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(() => window.__invoicePrintHtml)).toContain('@page { size: 306pt 396pt; margin: 0; }');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  expect((await data.snapshot()).orders.find(o => o.id === order.id).printed).toBe(false);
+  await print.click();
+  await dialog.getByRole('button', { name: 'Mark as Printed' }).click();
+  await expect.poll(async () => (await data.snapshot()).orders.find(o => o.id === order.id).printed).toBe(true);
+});

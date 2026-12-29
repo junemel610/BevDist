@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { useApp } from '../../src/context/AppContext';
 import { confirmAction } from '../../src/utils/confirmAction';
-import { exportInvoicePdf, exportInvoiceExcel } from '../../src/components/orders/invoiceExport';
+import { exportInvoicePdf, exportInvoiceExcel, printInvoice } from '../../src/components/orders/invoiceExport';
 import { appFixture, navigationFixture } from './fixtures';
 import { OrdersScreen } from '../../src/screens/OrdersScreen';
 import { CustomerProfilesScreen } from '../../src/screens/CustomerProfilesScreen';
@@ -18,7 +18,7 @@ import { DashboardScreen } from '../../src/screens/DashboardScreen';
 jest.mock('../../src/context/AppContext', () => ({ useApp: jest.fn() }));
 jest.mock('../../src/utils/confirmAction', () => ({ confirmAction: jest.fn(), showAppAlert: jest.fn() }));
 jest.mock('../../src/components/inventory/inventoryExport', () => ({ exportInventorySummary: jest.fn() }));
-jest.mock('../../src/components/orders/invoiceExport', () => ({ exportInvoicePdf: jest.fn(), exportInvoiceExcel: jest.fn() }));
+jest.mock('../../src/components/orders/invoiceExport', () => ({ exportInvoicePdf: jest.fn(), exportInvoiceExcel: jest.fn(), printInvoice: jest.fn() }));
 let app, navigation;
 beforeEach(() => { app = appFixture(); navigation = navigationFixture(); useApp.mockReturnValue(app); });
 const confirm = async () => act(async () => { await confirmAction.mock.calls.at(-1)[0].onConfirm(); });
@@ -572,4 +572,33 @@ test('inventory export uses all products even when the list is filtered', async 
   await fireEvent.changeText(screen.getByLabelText('Search inventory by product or supplier'), 'missing');
   await userEvent.press(screen.getByRole('button', { name:'Inventory Summary' }));
   expect(exportInventorySummary).toHaveBeenCalledWith(app.products);
+});
+
+
+test('print invoice uses selected paper and marks printed only after submission confirmation', async () => {
+  await invoiceScreen();
+  await userEvent.press(screen.getByRole('button', { name: /View details/ }));
+  await userEvent.press(screen.getByRole('button', { name: 'Change invoice paper size' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Paper size: Large' }));
+  await userEvent.press(screen.getByRole('button', { name: 'Print INV-001' }));
+  expect(printInvoice).toHaveBeenCalledWith(expect.objectContaining({ id: 'invoice-1' }), app.products, 'large');
+  expect(app.markInvoicePrinted).not.toHaveBeenCalled();
+  expect(confirmAction).toHaveBeenCalledWith(expect.objectContaining({ title: 'Confirm printing', confirmLabel: 'Mark as Printed' }));
+  await confirm();
+  expect(app.markInvoicePrinted).toHaveBeenCalledWith('invoice-1');
+  expect(screen.getAllByText('Printed', { exact: true }).length).toBeGreaterThan(1);
+});
+
+test('failed or cancelled print does not mark printed', async () => {
+  printInvoice.mockRejectedValueOnce(new Error('Printer unavailable'));
+  await invoiceScreen();
+  await userEvent.press(screen.getByRole('button', { name: /View details/ }));
+  await userEvent.press(screen.getByRole('button', { name: 'Print INV-001' }));
+  expect(confirmAction).not.toHaveBeenCalled();
+  expect(app.markInvoicePrinted).not.toHaveBeenCalled();
+  await userEvent.press(screen.getByRole('button', { name: 'Print INV-001' }));
+  expect(confirmAction).toHaveBeenCalled();
+  // Cancelling does not invoke the confirmation callback.
+  expect(app.markInvoicePrinted).not.toHaveBeenCalled();
+  expect(screen.getAllByText('Not Printed').length).toBeGreaterThan(0);
 });
