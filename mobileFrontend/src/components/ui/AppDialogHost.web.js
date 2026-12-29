@@ -20,7 +20,7 @@ export function AppDialogHost() {
   const isAlert = dialog.type === 'alert';
 
   return createPortal(
-    <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 2147483647 }}>
+    <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, display: 'flex', flexDirection: 'column', zIndex: 2147483647 }}>
       <View style={styles.backdrop}>
         <View style={styles.dialog} accessibilityViewIsModal accessibilityRole="alertdialog" accessibilityLabel={dialog.title}>
           <Text accessibilityRole="header" style={styles.title}>{dialog.title}</Text>

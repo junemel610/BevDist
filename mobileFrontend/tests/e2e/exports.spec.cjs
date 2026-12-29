@@ -67,6 +67,23 @@ test('Print Invoice opens the isolated print document and confirmation controls 
   await print.click();
   const dialog = page.getByRole('alertdialog', { name: 'Confirm printing' });
   await expect(dialog).toBeVisible();
+  // The portal's grey backdrop must fill the viewport, not just the dialog content.
+  const assertFullBackdrop = async () => {
+    const viewport = page.viewportSize();
+    const backdrop = await dialog.locator('..').boundingBox();
+    const box = await dialog.boundingBox();
+    expect(backdrop.x).toBeCloseTo(0, 0);
+    expect(backdrop.y).toBeCloseTo(0, 0);
+    expect(backdrop.width).toBeCloseTo(viewport.width, 0);
+    expect(backdrop.height).toBeCloseTo(viewport.height, 0);
+    expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
+    expect(box.y + box.height / 2).toBeCloseTo(viewport.height / 2, 0);
+  };
+  const originalViewport = page.viewportSize();
+  await assertFullBackdrop();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertFullBackdrop();
+  await page.setViewportSize(originalViewport);
   expect(await page.evaluate(() => window.__invoicePrintHtml)).toContain('@page { size: 306pt 396pt; margin: 0; }');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   expect((await data.snapshot()).orders.find(o => o.id === order.id).printed).toBe(false);
