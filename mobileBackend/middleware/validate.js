@@ -29,6 +29,13 @@ const invoiceCreate = validate(req => req.body && uuid(req.body.customerId) && u
 const paymentBody = validate(req => req.body && uuid(req.body.requestKey) && amount(req.body.amountReceived)
   && Number(req.body.amountReceived) > 0 && ['Cash','GCash','Bank Transfer'].includes(req.body.method)
   && (req.body.reference == null || text(req.body.reference)), 'Provide a valid payment amount, method, and request key');
+const splitPaymentBody = validate(req => req.body && uuid(req.body.requestKey)
+  && Array.isArray(req.body.payments) && req.body.payments.length >= 2 && req.body.payments.length <= 3
+  && req.body.payments.every(p => p && ['Cash','GCash','Bank Transfer'].includes(p.method)
+    && amount(p.amountReceived) && Number(p.amountReceived) > 0)
+  && new Set(req.body.payments.map(p => p.method)).size === req.body.payments.length
+  && req.body.payments.reduce((sum, p) => sum + Math.round(Number(p.amountReceived) * 100), 0) <= 999999999999,
+'Provide two or three distinct positive payment amounts and a valid request key');
 const supplierBody = validate(req => {
   const body = req.body;
   if (!body || !uuid(body.requestKey) || (!!body.supplierId === !!body.newSupplier)) return false;
@@ -74,4 +81,4 @@ const stockBody = validate(req => req.body && uuid(req.body.requestKey) && req.b
   && ['string', 'number'].includes(typeof req.body.quantityDelta) && /^-?\d+(\.\d{1,2})?$/.test(String(req.body.quantityDelta))
   && quantity(Math.abs(Number(req.body.quantityDelta))), 'Provide a nonzero half-case adjustment, reason, and request key');
 
-module.exports = { profileBody, productBody, stockBody, idParam, invoiceBody, invoiceCreate, paymentBody, supplierBody, supplierOrderEditBody, loginBody, cancelBody };
+module.exports = { profileBody, productBody, stockBody, idParam, invoiceBody, invoiceCreate, paymentBody, splitPaymentBody, supplierBody, supplierOrderEditBody, loginBody, cancelBody };

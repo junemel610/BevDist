@@ -36,6 +36,7 @@ All business endpoints require `Authorization: Bearer <token>`. Login and health
 | POST | `/invoices/:id/deliver` | Deducts stock once; repeated delivery has no further effect |
 | POST | `/invoices/:id/printed` | Idempotently marks an invoice as exported/printed; no financial or stock changes |
 | POST | `/invoices/:id/cancel` | `{ reason }`; only undelivered, unsettled invoices |
+| POST | `/customers/:customerId/payments/split` | `{ requestKey, payments: [{ method, amountReceived }] }`; two or three distinct methods with positive amounts, returns `{ ids }` atomically |
 | POST | `/customers/:customerId/payments` | `{ requestKey, method, amountReceived, reference? }`; requires a dispatched invoice with an outstanding balance and allocates oldest dispatched invoices first |
 | POST / PUT | `/customers`, `/customers/:id` | `{ name, contact?, address? }`; returns saved profile |
 | POST / PUT | `/suppliers`, `/suppliers/:id` | `{ name, contact?, address? }`; returns saved profile |
@@ -104,3 +105,5 @@ The obsolete frontend `deposit` payment field is removed. Container deposits and
 - Change a return label/rate, then remove every return line and save. Confirm the full product subtotal becomes due again.
 - Check that a refund below recorded settlements is rejected and delivered invoices remain locked.
 - Export PDF and Excel. Confirm return names, half-case quantities, rates, deductions, grand total and balance match the persisted invoice. Test native file sharing on the client device.
+
+Migration 033 adds immutable split batch and receipt links for safe retries. A split uses ordinary receipts in Cash, GCash, Bank Transfer order, allocating each to the oldest dispatched outstanding invoice first. Any excess becomes ordinary customer credit from its source receipt. Repeating the same batch request key returns the same IDs, including after settlement; changed input is rejected. Follow-up single or split payments use a new request key while dispatched balances remain. No historical financial data is changed.

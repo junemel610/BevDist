@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const { createPool, transaction } = require('../db/connection');
 const { migrate } = require('../db/migrate');
 const { createInvoice, editInvoice, transitionInvoice, markInvoicePrinted } = require('../services/invoiceService');
-const { recordPayment } = require('../services/paymentService');
+const { recordPayment, recordSplitPayment } = require('../services/paymentService');
 const { receiveSupplierOrder } = require('../services/supplierOrderService');
 const { loadAppData } = require('../models/app-data');
 const { createApp } = require('../app');
@@ -24,7 +24,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 32);
+  assert.equal((await migrate(pool)).length, 33);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -324,6 +324,61 @@ test('receipts allocate oldest first and keep Cash and GCash distinct', async ()
   const dto = await loadAppData(pool);
   assert.equal(dto.paymentTransactions.filter(r => r.receiptId === p).reduce((s,r) => s+r.amountReceived,0), 150);
   assert.equal(dto.paymentTransactions.find(r => r.receiptId === p).method, 'GCash');
+});
+
+test('split receipts remain separate, retry safely, and allow follow-up payments', async () => {
+  const f = await fixture();
+  const first = await invoice(f);
+  const second = await invoice(f);
+  await transitionInvoice(pool, first, 'deliver');
+  await transitionInvoice(pool, second, 'deliver');
+  const input = { customerId: f.customer, requestKey: randomUUID(), payments: [
+    { method: 'Cash', amountReceived: 40 }, { method: 'GCash', amountReceived: 70 },
+    { method: 'Bank Transfer', amountReceived: 20 },
+  ] };
+  const ids = await recordSplitPayment(pool, input, actor);
+  assert.equal(ids.length, 3);
+  const dto = await loadAppData(pool);
+  assert.deepEqual(ids.map(id => {
+    const p = dto.payments.find(row => row.id === id);
+    return [p.method, p.amountReceived, p.allocations.reduce((sum, a) => sum + a.amountApplied, 0)];
+  }), [['Cash', 40, 40], ['GCash', 70, 70], ['Bank Transfer', 20, 20]]);
+  assert.equal(Number((await one('SELECT remaining_balance FROM invoice_summary WHERE id=$1', [first])).remaining_balance), 0);
+  assert.equal(Number((await one('SELECT remaining_balance FROM invoice_summary WHERE id=$1', [second])).remaining_balance), 70);
+  assert.deepEqual(await recordSplitPayment(pool, { ...input, payments: [...input.payments].reverse() }, actor), ids);
+  await assert.rejects(recordSplitPayment(pool, { ...input, payments: [{ method: 'Cash', amountReceived: 41 }, ...input.payments.slice(1)] }, actor), /Request key reused/);
+  await pay(f, 30, { method: 'GCash' });
+  const final = { ...input, requestKey: randomUUID(), payments: [{ method: 'Cash', amountReceived: 40 }, { method: 'Bank Transfer', amountReceived: 10 }] };
+  const last = await recordSplitPayment(pool, final, actor);
+  assert.equal(Number((await one('SELECT remaining_balance FROM invoice_summary WHERE id=$1', [second])).remaining_balance), 0);
+  assert.equal(Number((await one('SELECT available_credit FROM customer_credit_balances WHERE customer_id=$1', [f.customer])).available_credit), 10);
+  assert.deepEqual(await recordSplitPayment(pool, final, actor), last);
+  assert.equal(Number((await one('SELECT count(*) FROM payments WHERE customer_id=$1', [f.customer])).count), 6);
+});
+
+test('a failed split rolls back all receipts and the batch key', async () => {
+  const f = await fixture();
+  const id = await invoice(f);
+  const input = { customerId: f.customer, requestKey: randomUUID(), payments: [
+    { method: 'Cash', amountReceived: 20 }, { method: 'GCash', amountReceived: 50 },
+  ] };
+  await assert.rejects(recordSplitPayment(pool, input, actor), /Dispatch an invoice/);
+  assert.equal(Number((await one('SELECT count(*) FROM split_payment_batches WHERE request_key=$1', [input.requestKey])).count), 0);
+  await transitionInvoice(pool, id, 'deliver');
+  // Force a failure on the second receipt without modifying production rules.
+  await pool.query(`CREATE FUNCTION test_reject_split_leg() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN IF NEW.method = 'GCASH' THEN RAISE EXCEPTION 'test second leg failure'; END IF; RETURN NEW; END; $$`);
+  await pool.query('CREATE TRIGGER test_reject_split_leg BEFORE INSERT ON payments FOR EACH ROW EXECUTE FUNCTION test_reject_split_leg()');
+  try {
+    await assert.rejects(recordSplitPayment(pool, input, actor), /test second leg failure/);
+    assert.equal(Number((await one('SELECT count(*) FROM payments WHERE customer_id=$1', [f.customer])).count), 0);
+    assert.equal(Number((await one('SELECT remaining_balance FROM invoice_summary WHERE id=$1', [id])).remaining_balance), 100);
+    assert.equal(Number((await one('SELECT count(*) FROM split_payment_batches WHERE request_key=$1', [input.requestKey])).count), 0);
+  } finally {
+    await pool.query('DROP TRIGGER test_reject_split_leg ON payments');
+    await pool.query('DROP FUNCTION test_reject_split_leg()');
+  }
+  assert.equal((await recordSplitPayment(pool, input, actor)).length, 2);
 });
 
 test('pending and dispatched edits preserve history, snapshots and reconcile stock', async () => {
