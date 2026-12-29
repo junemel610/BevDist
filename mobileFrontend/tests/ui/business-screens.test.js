@@ -7,6 +7,7 @@ import { appFixture, navigationFixture } from './fixtures';
 import { OrdersScreen } from '../../src/screens/OrdersScreen';
 import { CustomerProfilesScreen } from '../../src/screens/CustomerProfilesScreen';
 import { InventoryScreen } from '../../src/screens/InventoryScreen';
+import { exportInventorySummary } from '../../src/components/inventory/inventoryExport';
 import { SupplierOrdersScreen } from '../../src/screens/SupplierOrdersScreen';
 import { BalancesScreen } from '../../src/screens/BalancesScreen';
 import { CustomerCreditsScreen } from '../../src/screens/CustomerCreditsScreen';
@@ -15,7 +16,8 @@ import { BankTransferTransactionsScreen } from '../../src/screens/BankTransferTr
 import { DashboardScreen } from '../../src/screens/DashboardScreen';
 
 jest.mock('../../src/context/AppContext', () => ({ useApp: jest.fn() }));
-jest.mock('../../src/utils/confirmAction', () => ({ confirmAction: jest.fn() }));
+jest.mock('../../src/utils/confirmAction', () => ({ confirmAction: jest.fn(), showAppAlert: jest.fn() }));
+jest.mock('../../src/components/inventory/inventoryExport', () => ({ exportInventorySummary: jest.fn() }));
 jest.mock('../../src/components/orders/invoiceExport', () => ({ exportInvoicePdf: jest.fn(), exportInvoiceExcel: jest.fn() }));
 let app, navigation;
 beforeEach(() => { app = appFixture(); navigation = navigationFixture(); useApp.mockReturnValue(app); });
@@ -531,4 +533,43 @@ test('new invoice draft reorders selected products as products are added', async
   expect(quantities.map(node => node.props.accessibilityLabel.split(',')[0])).toEqual(['Coke custom', 'Pepsi custom', 'Magnolia custom']);
   await fireEvent.changeText(quantities[0], '2');
   expect(screen.getAllByLabelText(/custom, .*quantity in cases/).map(node => node.props.accessibilityLabel.split(',')[0])).toEqual(['Coke custom', 'Pepsi custom', 'Magnolia custom']);
+});
+
+
+test('printing filters combine with dispatch, search and payment status', async () => {
+  const base = app.orders[0];
+  app.orders = [
+    { ...base, id:'printed', invoiceNumber:'INV-PRINTED', printed:true, deliveryStatus:'delivered' },
+    { ...base, id:'unprinted', invoiceNumber:'INV-UNPRINTED', printed:false, deliveryStatus:'delivered' },
+    { ...base, id:'pending', invoiceNumber:'INV-PENDING', printed:true, deliveryStatus:'pending' },
+  ];
+  app.balances = [];
+  await invoiceScreen();
+  await userEvent.press(screen.getByRole('button', { name:'Printing status: Printed' }));
+  expect(screen.getByText('INV-PRINTED')).toBeOnTheScreen();
+  expect(screen.queryByText('INV-UNPRINTED')).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name:/^Outstanding,/ }));
+  await userEvent.press(screen.getByRole('button', { name:'Dispatched', exact:true }));
+  expect(screen.queryByText('INV-PENDING')).toBeNull();
+  await userEvent.press(screen.getByRole('button', { name:'Printing status: Not Printed' }));
+  expect(screen.getByText('INV-UNPRINTED')).toBeOnTheScreen();
+  expect(screen.queryByText('INV-PRINTED')).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText('Search invoices by invoice number or customer'), 'missing');
+  expect(screen.queryByText('INV-UNPRINTED')).toBeNull();
+});
+
+test('failed invoice export does not mark printed', async () => {
+  exportInvoicePdf.mockRejectedValueOnce(new Error('Export blocked'));
+  await invoiceScreen();
+  await userEvent.press(screen.getByRole('button', { name:/View details/ }));
+  await userEvent.press(screen.getByRole('button', { name:'Export INV-001 as PDF' }));
+  expect(app.markInvoicePrinted).not.toHaveBeenCalled();
+  expect(screen.getAllByText('Not Printed').length).toBeGreaterThan(0);
+});
+
+test('inventory export uses all products even when the list is filtered', async () => {
+  await render(<InventoryScreen />);
+  await fireEvent.changeText(screen.getByLabelText('Search inventory by product or supplier'), 'missing');
+  await userEvent.press(screen.getByRole('button', { name:'Inventory Summary' }));
+  expect(exportInventorySummary).toHaveBeenCalledWith(app.products);
 });

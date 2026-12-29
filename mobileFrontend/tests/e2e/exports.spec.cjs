@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const XLSX = require('@redoper1/xlsx-js-style');
 const fs = require('node:fs/promises');
+const { Buffer } = require('node:buffer');
 const { business, signIn, preparePage, openInvoice } = require('./helpers.cjs');
 test.beforeEach(preparePage);
 async function preview(page, request) {

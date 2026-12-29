@@ -53,7 +53,7 @@ const encode = value => [...textValue(value)].map(char => charCode(char).toStrin
 // All stream contents and offsets are ASCII: literal text is hex-encoded WinAnsi.
 export function onePagePdf(layout) {
   const { width, height, commands } = layout;
-  const stream = commands.map(command => {
+  const stream = `1 g 0 0 ${width} ${height} re f\n` + commands.map(command => {
     if (command.kind === 'line') return `0 G 0.4 w ${number(command.x)} ${number(height - command.y)} m ${number(command.x2)} ${number(height - command.y)} l S`;
     const { text, size, bold: isBold, align, x, y } = command;
     const measured = textWidth(text, size, isBold);
