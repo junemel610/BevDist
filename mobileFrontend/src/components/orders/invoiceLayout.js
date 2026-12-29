@@ -10,7 +10,7 @@ export const INVOICE_PAPERS = {
   large: { label: 'Large', dimensions: '4.25 × 5.50 in', width: 306, height: 396 },
 };
 export const INVOICE_MARGINS = { left: 18, top: 18, right: 54, bottom: 54 };
-const INVOICE_FONT_LIMITS = { max: 11, min: 8 };
+const INVOICE_FONT_LIMITS = { max: 9.5, min: 8 };
 const SECONDARY_FONT_RATIO = .75;
 const money = amount => Number(amount || 0).toLocaleString('en-PH', { maximumFractionDigits: 2, minimumFractionDigits: Number(amount || 0) % 1 ? 2 : 0 });
 export function shortInvoiceNumber(value) {
@@ -69,7 +69,7 @@ export function layoutInvoice(order, paperKey, products = []) {
     const gap = size * .18;
     const qtyWidth = Math.max(inner * .15, textWidth('Qty', secondarySize) + 6,
       ...content.rows.map(item => textWidth(item.quantity, secondarySize) + 6));
-    const priceWidth = Math.max(inner * .35, textWidth('Price', secondarySize) + 6,
+    const priceWidth = Math.max(inner * .25, textWidth('Price', secondarySize) + 6,
       ...content.rows.map(item => textWidth(item.amount, secondarySize) + 6));
     const nameWidth = inner - qtyWidth - priceWidth - 3;
     if (nameWidth < size * 3) return null;
