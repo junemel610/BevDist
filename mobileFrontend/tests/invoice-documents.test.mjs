@@ -29,6 +29,17 @@ test('PDF retains exact margins, shortened ID, customer name, product names and 
   assert.equal(shortInvoiceNumber('INV-102026-00000001'), 'INV-00000001');
 });
 
+test('all portrait sizes start at zero top margin and preserve the handwritten notes area', () => {
+  assert.deepEqual(INVOICE_MARGINS, { left: 18, top: 0, right: 54, bottom: 54 });
+  for (const paper of Object.keys(INVOICE_PAPERS)) {
+    const result = layoutInvoice(order, paper);
+    const first = result.commands.find(c => c.kind === 'text');
+    assert.equal(first.text, "Mila's Store");
+    assert.ok(Math.abs(first.y - first.size * .82) < 1e-6);
+    assert.ok(result.contentBottom <= result.height - 54);
+  }
+});
+
 test('portrait invoices use two measured font sizes, separated headings, centered quantity and a short total rule', () => {
   const data = { ...order, invoiceNumber: 'INV-20261024-0001', previousBalanceTotal: 500, containerDepositTotal: 200, grandTotal: 890 };
   const layout = layoutInvoice(data, 'medium');
