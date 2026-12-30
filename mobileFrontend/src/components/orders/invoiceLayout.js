@@ -9,7 +9,7 @@ export const INVOICE_PAPERS = {
   medium: { label: 'Medium', dimensions: '4.25 × 5.50 in', width: 306, height: 396 },
   large: { label: 'Large', dimensions: '4.25 × 6.00 in', width: 306, height: 432 },
 };
-export const INVOICE_MARGINS = { left: 18, top: 0, right: 54, bottom: 54 };
+export const INVOICE_MARGINS = { left: 18, top: 9, right: 54, bottom: 54 };
 const INVOICE_FONT_LIMITS = { max: 9.5, min: 8 };
 const SECONDARY_FONT_RATIO = .75;
 const money = amount => Number(amount || 0).toLocaleString('en-PH', { maximumFractionDigits: 2, minimumFractionDigits: Number(amount || 0) % 1 ? 2 : 0 });
