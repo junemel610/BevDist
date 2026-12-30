@@ -28,7 +28,7 @@ test('native PDF saves a real one-page document with selected dimensions before 
   expect(uri).toBe('file:///documents/invoice-INV-001.pdf');
   const pdf = Buffer.from(encoded, 'base64').toString('ascii');
   expect(pdf).toMatch(/^%PDF-1.4/);
-  expect(pdf).toContain('/MediaBox [0 0 270 306]');
+  expect(pdf).toContain('/MediaBox [0 0 306 396]');
   expect(pdf).toContain('/Count 1');
   expect(options).toEqual({ encoding: 'base64' });
   expect(Sharing.shareAsync).toHaveBeenCalledWith(uri, expect.objectContaining({ mimeType: 'application/pdf' }));
@@ -71,7 +71,7 @@ test('native Print opens the system dialog using the same one-page PDF', async (
   await printInvoice(order, [], 'large');
   const uri = Print.printAsync.mock.calls[0][0].uri;
   expect(uri).toMatch(/^data:application\/pdf;base64,/);
-  expect(Buffer.from(uri.split(',')[1], 'base64').toString('ascii')).toContain('/MediaBox [0 0 306 396]');
+  expect(Buffer.from(uri.split(',')[1], 'base64').toString('ascii')).toContain('/MediaBox [0 0 306 432]');
   expect(Sharing.shareAsync).not.toHaveBeenCalled();
 });
 
@@ -79,8 +79,8 @@ test('web Print hands off a measured page, not the surrounding app UI', async ()
   jest.replaceProperty(Platform, 'OS', 'web');
   await printInvoice(order, [], 'medium');
   const html = printWebDocument.mock.calls[0][0];
-  expect(html).toContain('@page { size: 270pt 306pt; margin: 0; }');
-  expect(html).toContain('viewBox="0 0 270 306"');
+  expect(html).toContain('@page { size: 306pt 396pt; margin: 0; }');
+  expect(html).toContain('viewBox="0 0 306 396"');
   expect(html).toContain('Mila&#39;s Store');
   expect(html).not.toContain('Export PDF');
   expect(Print.printAsync).not.toHaveBeenCalled();

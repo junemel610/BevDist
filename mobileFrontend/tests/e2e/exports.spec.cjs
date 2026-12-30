@@ -32,7 +32,7 @@ test('PDF downloads a single invoice page with the selected dimensions, then per
   const download = await waiting;
   const pdf = await fs.readFile(await download.path(), 'ascii');
   expect(pdf).toContain('%PDF-1.4');
-  expect(pdf).toContain('/MediaBox [0 0 270 306]');
+  expect(pdf).toContain('/MediaBox [0 0 306 396]');
   expect(pdf).toContain('/Count 1');
   expect(pdf).toContain(Buffer.from("Mila's Store").toString('hex').toUpperCase());
   await expect.poll(async () => (await data.snapshot()).orders.find(o => o.id === order.id).printed).toBe(true);
@@ -86,7 +86,7 @@ test('Print Invoice opens the isolated print document and confirmation controls 
   await page.setViewportSize({ width: 390, height: 844 });
   await assertFullBackdrop();
   await page.setViewportSize(originalViewport);
-  expect(await page.evaluate(() => window.__invoicePrintHtml)).toContain('@page { size: 306pt 396pt; margin: 0; }');
+  expect(await page.evaluate(() => window.__invoicePrintHtml)).toContain('@page { size: 306pt 432pt; margin: 0; }');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   expect((await data.snapshot()).orders.find(o => o.id === order.id).printed).toBe(false);
   await print.click();
