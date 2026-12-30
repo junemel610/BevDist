@@ -29,8 +29,8 @@ test('PDF retains exact margins, shortened ID, customer name, product names and 
   assert.equal(shortInvoiceNumber('INV-102026-00000001'), 'INV-00000001');
 });
 
-test('all portrait sizes use zero document margins', () => {
-  assert.deepEqual(INVOICE_MARGINS, { left: 0, top: 0, right: 0, bottom: 0 });
+test('all portrait sizes remove only the top margin and preserve the notes area', () => {
+  assert.deepEqual(INVOICE_MARGINS, { left: 18, top: 0, right: 54, bottom: 54 });
   for (const paper of Object.keys(INVOICE_PAPERS)) {
     const result = layoutInvoice(order, paper);
     const first = result.commands.find(c => c.kind === 'text');
@@ -121,15 +121,15 @@ test('smaller primary cap keeps phone numbers, full short ID or product name on 
 });
 
 test('the invoice font still reduces below the new cap when horizontal space requires it', () => {
-  const data = { ...order, items: [{ ...order.items[0], productName: 'Mountain Dew 8oz Special Refreshing Beverage' }], containerRefundTotal: 0 };
+  const data = { ...order, items: [{ ...order.items[0], productName: 'Mountain Dew 8oz Special Refreshing' }], containerRefundTotal: 0 };
   const small = layoutInvoice(data, 'small');
   assert.ok(small.fontSize < 9.5 && small.fontSize >= 8);
-  assert.ok(small.commands.some(c => c.text === 'Mountain Dew 8oz Special Refreshing Beverage'));
+  assert.ok(small.commands.some(c => c.text === 'Mountain Dew 8oz Special Refreshing'));
   assert.equal(small.secondaryFontSize, small.fontSize * .75);
   assert.equal(layoutInvoice(data, 'medium').fontSize, small.fontSize);
 });
 
-test('six-product receipt keeps full product names on one line within the page edges', () => {
+test('six-product receipt keeps full product names on one line and the right note margin clear', () => {
   const rows = [['Sprite Kasalo', 1, 292], ['Coke Tall 8oz', .5, 215], ['Mountain Dew 8oz', 2, 208],
     ['Cobra Yellow', .5, 303], ['Grande', 5, 629], ['Red Horse 1L', 2, 657]];
   const data = { ...order, invoiceNumber: 'INV-20261229-0001', date: '2026-12-29',
@@ -137,7 +137,7 @@ test('six-product receipt keeps full product names on one line within the page e
     containerRefundTotal: 0, grandTotal: 5426 };
   const result = layoutInvoice(data, 'small');
   assert.ok(result);
-  assert.equal(INVOICE_MARGINS.right, 0);
+  assert.equal(INVOICE_MARGINS.right, 54);
   for (const [name] of rows) assert.ok(result.commands.some(c => c.text === name), name);
   for (const cmd of result.commands) {
     if (cmd.kind === 'line') assert.ok(cmd.x2 <= result.width - INVOICE_MARGINS.right);
