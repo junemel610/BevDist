@@ -29,13 +29,16 @@ test('PDF retains exact margins, shortened ID, customer name, product names and 
   assert.equal(shortInvoiceNumber('INV-102026-00000001'), 'INV-00000001');
 });
 
-test('all portrait sizes use a 0.125-inch top margin and preserve the notes area', () => {
+test('large uses a 0.25-inch top margin while small and medium keep 0.125-inch margins and preserve the notes area', () => {
   assert.deepEqual(INVOICE_MARGINS, { left: 18, top: 9, right: 54, bottom: 54 });
   for (const paper of Object.keys(INVOICE_PAPERS)) {
     const result = layoutInvoice(order, paper);
     const first = result.commands.find(c => c.kind === 'text');
     assert.equal(first.text, "Mila's Store");
-    assert.ok(Math.abs(first.y - INVOICE_MARGINS.top - first.size * .82) < 1e-6);
+    const expectedTop = paper === 'large' ? 18 : 9;
+    assert.ok(Math.abs(first.y - expectedTop - first.size * .82) < 1e-6);
+    const html = onePagePrintHtml(result);
+    assert.match(html, new RegExp(`<text[^>]* y="${Number(first.y.toFixed(3))}"[^>]*>Mila&#39;s Store</text>`));
     assert.ok(result.contentBottom <= result.height - INVOICE_MARGINS.bottom);
   }
 });
