@@ -6,6 +6,7 @@ const { migrate } = require('../db/migrate');
 const { createInvoice, editInvoice, transitionInvoice, markInvoicePrinted } = require('../services/invoiceService');
 const { recordPayment, recordSplitPayment } = require('../services/paymentService');
 const { receiveSupplierOrder } = require('../services/supplierOrderService');
+const { adjustStock } = require('../services/catalogService');
 const { loadAppData } = require('../models/app-data');
 const { createApp } = require('../app');
 const bcrypt = require('bcryptjs');
@@ -24,7 +25,7 @@ before(async () => {
   const url = new URL(process.env.DATABASE_URL);
   url.pathname = `/${database}`;
   pool = createPool(url.href);
-  assert.equal((await migrate(pool)).length, 33);
+  assert.equal((await migrate(pool)).length, 34);
   actor = (await one("INSERT INTO app_users(username,password_hash) VALUES ('test-user','test-only-hash') RETURNING id")).id;
 });
 
@@ -76,6 +77,11 @@ test('migrations are repeatable and seed the saved product directory with curren
     assert.equal(catalog.products.some(product => product.name === retiredName), false);
   }
   assert.equal((await one("SELECT count(*) AS count FROM products WHERE name IN ('Coke 1.5L','Royal 1.5L','Sprite 1.5L','Coke Zero 1.5L') AND NOT is_active")).count, '3');
+  const cobraPet = catalog.products.find(product => product.name === 'Cobra Pet' && product.supplier === 'Asia Brewery');
+  assert.equal(cobraPet.wholeCasesOnly, true);
+  for (const variantName of ['Cobra Yellow', 'Cobra Green', 'Cobra Red']) {
+    assert.equal(catalog.products.find(product => product.name === variantName).wholeCasesOnly, false);
+  }
   const cokeTall = catalog.products.find(product => product.name === 'Coke Tall 8oz');
   assert.equal(cokeTall.casePrices.B, 206);
   assert.equal(cokeTall.supplierCosts.B, 171);
@@ -116,6 +122,28 @@ test('migrations are repeatable and seed the saved product directory with curren
     { name: 'Sting', supplier: 'Pepsi', threshold: '10' },
     { name: 'Super Strong', supplier: 'San Miguel', threshold: '2' },
   ]);
+});
+
+test('Cobra Pet accepts whole cases only for invoicing, supplier receipts and stock adjustments', async () => {
+  const customer = (await one("INSERT INTO customers(name) VALUES ('Cobra Pet test customer') RETURNING id")).id;
+  const product = await one(`SELECT p.id,p.supplier_id FROM products p JOIN suppliers s ON s.id=p.supplier_id
+    WHERE p.name='Cobra Pet' AND s.name='Asia Brewery'`);
+  const f = { customer, product: product.id };
+  // The test catalog may not have a saved selling price for this product.
+  await pool.query("UPDATE product_case_packs SET case_price=100 WHERE product_id=$1 AND pack_code='B'", [product.id]);
+  const receipt = quantity => receiveSupplierOrder(pool, {
+    supplierId: product.supplier_id, requestKey: randomUUID(),
+    items: [{ productId: product.id, packId: 'B', quantity, unitCost: 80 }],
+  }, actor);
+  const adjustment = quantityDelta => adjustStock(pool, product.id, {
+    packId: 'B', quantityDelta, requestKey: randomUUID(), reason: 'Cobra Pet test count',
+  }, actor);
+  await assert.rejects(invoice(f, 0.5), /whole cases/);
+  await assert.rejects(receipt(1.5), /whole cases/);
+  await assert.rejects(adjustment(0.5), /whole-case/);
+  assert.ok(await receipt(2));
+  assert.ok(await invoice(f, 1));
+  assert.ok(await adjustment(1));
 });
 
 test('invoice numbers use a four-digit Manila daily sequence and reset each day', async () => {
