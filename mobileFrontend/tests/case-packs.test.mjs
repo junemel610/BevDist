@@ -43,3 +43,9 @@ test('orderable stock rounds down to half cases', () => {
   assert.equal(availableCases(0.75, CASE_PACKS[0]), 0.5);
   assert.equal(availableCases(0.375, CASE_PACKS[0]), 0);
 });
+
+test('stock summaries can group thousands without changing invoice quantity formatting', () => {
+  assert.equal(formatCaseQuantity(1091, { groupThousands: true }), '1,091');
+  assert.equal(formatCaseQuantity(1091.5, { groupThousands: true }), '1,091 1/2');
+  assert.equal(formatCaseQuantity(1091.5), '1091 1/2');
+});

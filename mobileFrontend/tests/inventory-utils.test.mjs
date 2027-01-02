@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { availableStock, canDeleteProduct, casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack, stockState } from '../src/components/inventory/inventoryUtils.js';
+import { availableStock, canDeleteProduct, casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack, stockState, totalAvailableStock } from '../src/components/inventory/inventoryUtils.js';
 
 const products = [
   { id: 'a', name: 'Cola 1.5L', supplier: 'Coca-Cola', totalStock: 30, reservedStock: 10 },
@@ -90,4 +90,19 @@ test('new inventory products reject duplicate or invalid product details', () =>
     { name: 'New', supplier: 'Supplier', stockByCasePack: { A: { totalStock: 1 } }, casePackIds: ['A'], casePrices: { A: 0 } },
     { name: 'New', supplier: 'Supplier', stockByCasePack: {}, casePackIds: [], casePrices: {} },
   ]) assert.ok(createProductProfile(products, profile).error);
+});
+
+test('overall available stock sums unique case packs and legacy products without counting reservations twice', () => {
+  const mixed = [
+    { casePackIds: ['A', 'B', 'B'], totalStock: 100, reservedStock: 50, stockByCasePack: {
+      A: { totalStock: 10, reservedStock: 3.5 },
+      B: { totalStock: 5, reservedStock: 1 },
+    } },
+    { casePackIds: [], totalStock: 7, reservedStock: 2 },
+    { totalStock: 4, reservedStock: 4 },
+    { totalStock: 3 },
+  ];
+  assert.equal(availableStock(mixed[0]), 10.5);
+  assert.equal(totalAvailableStock(mixed), 18.5);
+  assert.equal(totalAvailableStock([]), 0);
 });

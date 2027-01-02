@@ -5,9 +5,15 @@ export const stockForCasePack = (product, packId) => {
   return product.stockByCasePack?.[packId]
     ?? { totalStock: packId === product.casePackIds?.[0] ? product.totalStock ?? 0 : 0, reservedStock: packId === product.casePackIds?.[0] ? product.reservedStock ?? 0 : 0 };
 };
-export const availableStock = (product, packId) => !product ? 0 : packId
-  ? stockForCasePack(product, packId).totalStock - stockForCasePack(product, packId).reservedStock
-  : product.casePackIds?.reduce((sum, id) => sum + availableStock(product, id), 0) ?? (product.totalStock - product.reservedStock);
+export const availableStock = (product, packId) => {
+  if (!product) return 0;
+  if (!packId && product.casePackIds?.length) {
+    return [...new Set(product.casePackIds)].reduce((sum, id) => sum + availableStock(product, id), 0);
+  }
+  const stock = packId ? stockForCasePack(product, packId) : product;
+  return Number(stock.totalStock ?? 0) - Number(stock.reservedStock ?? 0);
+};
+export const totalAvailableStock = products => products.reduce((sum, product) => sum + availableStock(product), 0);
 export const canDeleteProduct = product => Object.values(product.stockByCasePack ?? {}).every(stock => !stock.reservedStock && !stock.totalStock)
   && !(product.reservedStock > 0) && !(product.totalStock > 0);
 
