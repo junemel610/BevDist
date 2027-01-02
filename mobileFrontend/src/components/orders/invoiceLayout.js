@@ -7,9 +7,9 @@ import { caseLineAmount, refundAmount } from './containerReturns.js';
 export const INVOICE_PAPERS = {
   small: { label: 'Small', dimensions: '4.25 × 5.00 in', width: 306, height: 360 },
   medium: { label: 'Medium', dimensions: '4.25 × 5.50 in', width: 306, height: 396 },
-  large: { label: 'Large', dimensions: '4.25 × 6.00 in', width: 306, height: 432, topMargin: 18 },
+  large: { label: 'Large', dimensions: '4.25 × 6.00 in', width: 306, height: 432 },
 };
-export const INVOICE_MARGINS = { left: 18, top: 9, right: 54, bottom: 54 };
+export const INVOICE_MARGINS = { left: 18, top: 18, right: 54, bottom: 54 };
 const INVOICE_FONT_LIMITS = { max: 9.5, min: 8 };
 const SECONDARY_FONT_RATIO = .75;
 const money = amount => Number(amount || 0).toLocaleString('en-PH', { maximumFractionDigits: 2, minimumFractionDigits: Number(amount || 0) % 1 ? 2 : 0 });
@@ -35,8 +35,7 @@ export function layoutInvoice(order, paperKey, products = []) {
   const paper = INVOICE_PAPERS[paperKey];
   if (!paper) throw new Error('Select a valid invoice paper size.');
   const { width, height } = paper;
-  const { left, right, bottom } = INVOICE_MARGINS;
-  const top = paper.topMargin ?? INVOICE_MARGINS.top;
+  const { left, top, right, bottom } = INVOICE_MARGINS;
   const inner = width - left - right, end = width - right;
   const content = invoicePrintRows(order, products);
   const build = (size, preferSingleLine, allowWordBreak = false) => {
