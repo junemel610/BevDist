@@ -8,6 +8,7 @@ import { SalesChart } from '../components/dashboard/SalesChart';
 import { formatPeso } from '../components/dashboard/chartGeometry';
 import { salesSummary, dailySalesSummary, salesTrends, dailyAppliedPayments } from '../components/dashboard/salesSummary';
 import { businessDate } from '../utils/businessDate';
+import { totalAvailableStock } from '../components/inventory/inventoryUtils';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
 import theme from '../styles/theme';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -16,7 +17,7 @@ export function DashboardScreen({ navigation }) {
   const [contentWidth, setContentWidth] = useState(0);
   const [today, setToday] = useState(() => businessDate());
   const { fontScale } = useWindowDimensions();
-  const { orders, balances, paymentTransactions, getLowStockCount } = useApp();
+  const { products, orders, balances, paymentTransactions, getLowStockCount } = useApp();
   useEffect(() => {
     const timer = setInterval(() => setToday(businessDate()), 60_000);
     return () => clearInterval(timer);
@@ -28,7 +29,7 @@ export function DashboardScreen({ navigation }) {
   }), [navigation]);
   const gap = theme.spacing.md;
   const fittingColumns = Math.floor((contentWidth + gap) / (150 * fontScale + gap));
-  const columns = fittingColumns >= 4 ? 4 : fittingColumns >= 2 ? 2 : 1;
+  const columns = fittingColumns >= 5 ? 5 : fittingColumns >= 3 ? 3 : fittingColumns >= 2 ? 2 : 1;
   const cardWidth = contentWidth ? (contentWidth - gap * (columns - 1)) / columns : undefined;
   const wide = contentWidth >= 720 * fontScale;
   const chartWidth = wide ? (contentWidth - gap) / 2 : '100%';
@@ -40,6 +41,7 @@ export function DashboardScreen({ navigation }) {
     { label: 'Outstanding Invoices', value: sales.outstandingInvoices },
     { label: 'Outstanding Balances', value: formatPeso(sales.outstanding) },
     { label: 'Completed Orders', value: sales.completedOrders },
+    { label: 'Total Available Stock', value: `${formatCaseQuantity(totalAvailableStock(products), { groupThousands: true })} cases`, availableStock: true },
     { label: 'Case Types to Restock', value: getLowStockCount() },
   ];
 
@@ -96,7 +98,7 @@ export function DashboardScreen({ navigation }) {
               {summary.map(card => (
                 <View key={card.label} style={[styles.card, { width: cardWidth ?? '100%' }]}>
                   <Text style={styles.cardLabel}>{card.label}</Text>
-                  <Text style={styles.cardValue}>{card.value}</Text>
+                  <Text style={[styles.cardValue, card.availableStock && styles.availableStockValue]}>{card.value}</Text>
                 </View>
               ))}
             </View>
@@ -145,5 +147,6 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.md },
   card: { minHeight: 104, justifyContent: 'center', backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, padding: theme.spacing.md },
   cardValue: { fontSize: theme.fontSize.xl, fontWeight: '700', color: theme.colors.text },
+  availableStockValue: { color: theme.colors.success },
   cardHint: { fontSize: theme.fontSize.xs, color: theme.colors.textLight, lineHeight: 19, marginTop: 5 },
 });

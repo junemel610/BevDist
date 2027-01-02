@@ -199,6 +199,19 @@ test('invoice creation blocks a duplicate new customer and directs the user to e
   expect(app.createOrder).not.toHaveBeenCalled();
 });
 
+test('dashboard and inventory display the same available cases, independent of search filters', async () => {
+  app.products.push({ ...app.products[0], id: 'product-2', name: 'Water', stockByCasePack: { B: { totalStock: 4, reservedStock: 1.5 } } });
+  const dashboard = await render(<DashboardScreen navigation={navigation} />);
+  expect(screen.getByText('Total Available Stock')).toBeOnTheScreen();
+  expect(screen.getByText('10 1/2 cases')).toBeOnTheScreen();
+  await dashboard.unmount();
+  await render(<InventoryScreen />);
+  expect(screen.getByText('Total Available Stock')).toBeOnTheScreen();
+  expect(screen.getByText('10 1/2 cases')).toBeOnTheScreen();
+  await fireEvent.changeText(screen.getByLabelText('Search inventory by product or supplier'), 'missing');
+  expect(screen.getByText('10 1/2 cases')).toBeOnTheScreen();
+});
+
 test('inventory search filters products and Edit opens labelled stock/price fields', async () => {
   await render(<InventoryScreen />);
   await userEvent.press(screen.getByRole('button', { name: 'Edit Cola inventory' }));

@@ -21,7 +21,7 @@ import { FeedbackToast } from '../components/FeedbackToast';
 import { useApp } from '../context/AppContext';
 import theme from '../styles/theme';
 import { PageHeader, PageHeaderAction } from '../components/ui/PageHeader';
-import { casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack } from '../components/inventory/inventoryUtils';
+import { casePackStockState, createProductProfile, filterInventoryProducts, isValidInventoryUpdate, productStockState, stockForCasePack, totalAvailableStock } from '../components/inventory/inventoryUtils';
 import { CASE_PACKS, casePackDisplay, casePacksForProduct } from '../components/orders/casePacks';
 import { formatCaseQuantity } from '../components/orders/caseQuantity';
 import { confirmAction, showAppAlert } from '../utils/confirmAction';
@@ -85,6 +85,7 @@ export function InventoryScreen({ navigation, route }) {
   };
 
   const suppliers = useMemo(() => ['All', ...new Set(products.map(product => product.supplier))], [products]);
+  const availableCases = useMemo(() => totalAvailableStock(products), [products]);
   const counts = useMemo(() => products.reduce((result, product) => {
     result[productStockState(product)] += 1;
     return result;
@@ -259,6 +260,10 @@ export function InventoryScreen({ navigation, route }) {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={(
           <View style={styles.headerContent}>
+            <View style={styles.availableStockCard}>
+              <Text style={styles.availableStockLabel}>Total Available Stock</Text>
+              <Text style={styles.availableStockValue}>{formatCaseQuantity(availableCases, { groupThousands: true })} cases</Text>
+            </View>
             <View style={styles.summary}>
               <SummaryCount count={counts.healthy} label="In stock" color={theme.colors.success} />
               <SummaryCount count={counts.low} label="Low stock" color={theme.colors.warning} />
@@ -572,6 +577,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.colors.background },
   listContent: { width: '100%', maxWidth: theme.layout.maxContentWidth, alignSelf: 'center', padding: theme.spacing.lg, paddingBottom: theme.spacing.xl },
   headerContent: { marginBottom: theme.spacing.md },
+  availableStockCard: { marginBottom: theme.spacing.md, padding: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, backgroundColor: theme.colors.surface, gap: theme.spacing.xs },
+  availableStockLabel: { color: theme.colors.textLight, fontSize: theme.fontSize.sm },
+  availableStockValue: { color: theme.colors.success, fontSize: theme.fontSize['2xl'], fontWeight: theme.fontWeight.bold },
   summary: { flexDirection: 'row', marginBottom: theme.spacing.md, borderWidth: 1, borderColor: theme.colors.border, borderRadius: 12, backgroundColor: theme.colors.surface },
   summaryItem: { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 2 },
   summaryCount: { fontSize: theme.fontSize.lg, fontWeight: theme.fontWeight.bold },
