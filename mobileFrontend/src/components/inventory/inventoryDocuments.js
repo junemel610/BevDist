@@ -1,6 +1,6 @@
 import { fitLayout, onePagePdf, textWidth, wrapText } from '../documents/pdfLayout.js';
 import { formatCaseQuantity } from '../orders/caseQuantity.js';
-import { stockForCasePack } from './inventoryUtils.js';
+import { availableStock, totalAvailableStock } from './inventoryUtils.js';
 
 // App-data supplies all active products in inventory order. Preserve that order
 // within each supplier and organize the supplier sections alphabetically.
@@ -9,11 +9,11 @@ export function inventorySummaryGroups(products) {
   for (const product of products) {
     const supplier = String(product.supplier || '').trim() || 'Unassigned supplier';
     const key = product.supplierId ? `id:${product.supplierId}` : `name:${supplier}`;
-    if (!groups.has(key)) groups.set(key, { supplier, rows: [] });
-    const total = product.casePackIds?.length
-      ? product.casePackIds.reduce((sum, id) => sum + Number(stockForCasePack(product, id).totalStock || 0), 0)
-      : Number(product.totalStock || 0);
-    groups.get(key).rows.push({ name: product.name, quantity: formatCaseQuantity(total) });
+    if (!groups.has(key)) groups.set(key, { supplier, rows: [], availableStock: 0 });
+    const group = groups.get(key);
+    const available = availableStock(product);
+    group.availableStock += available;
+    group.rows.push({ name: product.name, quantity: formatCaseQuantity(available, { groupThousands: true }) });
   }
   return [...groups.values()].sort((a, b) => a.supplier.localeCompare(b.supplier, 'en-PH'));
 }
@@ -36,15 +36,18 @@ function packTables(groups, columns, capacity, groupGap, allowSplit) {
       const gap = used ? groupGap : 0;
       let height = heading.height;
       let end = first;
-      while (end < group.rows.length && used + gap + height + group.rows[end].height <= capacity + 1e-6) {
-        height += group.rows[end].height;
+      while (end < group.rows.length) {
+        // Keep the supplier subtotal with its last product, even in split tables.
+        const rowHeight = group.rows[end].height + (end === group.rows.length - 1 ? group.subtotal.height : 0);
+        if (used + gap + height + rowHeight > capacity + 1e-6) break;
+        height += rowHeight;
         end++;
       }
       if (end === first || (!allowSplit && end !== group.rows.length)) {
         if (!used || !nextColumn()) return null;
         continue;
       }
-      result.at(-1).push({ heading, rows: group.rows.slice(first, end), gap });
+      result.at(-1).push({ heading, rows: group.rows.slice(first, end), gap, subtotal: end === group.rows.length ? group.subtotal : null });
       used += gap + height;
       first = end;
       if (first < group.rows.length && !nextColumn()) return null;
@@ -70,12 +73,17 @@ function balancedTables(groups, columns, capacity, groupGap, allowSplit) {
 export function layoutInventorySummary(products, date) {
   const width = 612, height = 792, margin = 36, gap = 18, groupGap = 10, inset = 4;
   const groups = inventorySummaryGroups(products);
+  const totalLabel = `Total Available Stock: ${formatCaseQuantity(totalAvailableStock(products), { groupThousands: true })} cases`;
+  const quantityLabel = 'Available Qty';
   return fitLayout(size => {
     const lineHeight = size * 1.18, rowPadding = 3;
     const titleSize = Math.max(14, size);
-    const start = margin + titleSize + lineHeight + 14;
+    const start = margin + titleSize + 2 * lineHeight + 14;
     const capacity = height - margin - start;
-    const quantityWidth = Math.max(textWidth('Quantity', size, true), ...groups.flatMap(group => group.rows.map(row => textWidth(row.quantity, size))));
+    const quantityWidth = Math.max(textWidth(quantityLabel, size, true), ...groups.flatMap(group => [
+      textWidth(formatCaseQuantity(group.availableStock, { groupThousands: true }), size, true),
+      ...group.rows.map(row => textWidth(row.quantity, size)),
+    ]));
     const columnOptions = [1, 2, 3].map(columns => {
       const columnWidth = (width - 2 * margin - (columns - 1) * gap) / columns;
       const nameWidth = columnWidth - 2 * inset - quantityWidth - 10;
@@ -89,9 +97,15 @@ export function layoutInventorySummary(products, date) {
           const lines = wrapText(row.name, nameWidth, size);
           return lines && { ...row, lines, height: lines.length * lineHeight + rowPadding };
         });
-        return { heading: heading(group.supplier), continued: heading(`${group.supplier} (cont.)`), rows };
+        const subtotalLines = wrapText(`${group.supplier} Subtotal`, nameWidth, size, true);
+        const subtotal = subtotalLines && {
+          lines: subtotalLines,
+          quantity: formatCaseQuantity(group.availableStock, { groupThousands: true }),
+          height: subtotalLines.length * lineHeight + rowPadding + 2,
+        };
+        return { heading: heading(group.supplier), continued: heading(`${group.supplier} (cont.)`), rows, subtotal };
       });
-      if (measured.some(group => !group.heading || !group.continued || group.rows.some(row => !row))) return null;
+      if (measured.some(group => !group.heading || !group.continued || !group.subtotal || group.rows.some(row => !row))) return null;
       return { columns, columnWidth, groups: measured };
     }).filter(Boolean);
 
@@ -106,6 +120,7 @@ export function layoutInventorySummary(products, date) {
         const rule = (x, x2, y) => commands.push({ kind:'line', x, x2, y });
         text('Inventory Summary', width / 2, margin + titleSize, titleSize, true, 'center');
         text(date, width / 2, margin + titleSize + lineHeight, size, false, 'center');
+        text(totalLabel, width / 2, margin + titleSize + 2 * lineHeight, size, true, 'center');
         if (!groups.length) text('No products in inventory.', margin, start + size);
         packed.forEach((tables, column) => {
           const x = margin + column * (option.columnWidth + gap);
@@ -114,7 +129,7 @@ export function layoutInventorySummary(products, date) {
           for (const table of tables) {
             y += table.gap;
             table.heading.lines.forEach((line, i) => text(line, x + inset, y + size * .82 + i * lineHeight, size, true));
-            text('Quantity', right - inset, y + size * .82, size, true, 'right');
+            text(quantityLabel, right - inset, y + size * .82, size, true, 'right');
             y += table.heading.height;
             rule(x, right, y);
             for (const row of table.rows) {
@@ -122,6 +137,16 @@ export function layoutInventorySummary(products, date) {
               row.lines.forEach((line, i) => text(line, x + inset, baseline + i * lineHeight));
               text(row.quantity, right - inset, baseline, size, false, 'right');
               y += row.height;
+              rule(x, right, y);
+            }
+            if (table.subtotal) {
+              const { lines, quantity, height: subtotalHeight } = table.subtotal;
+              commands.push({ kind:'fillRect', x, y, width: option.columnWidth, height: subtotalHeight, gray: .92 });
+              rule(x, right, y);
+              const baseline = y + (rowPadding + 2) / 2 + size * .82;
+              lines.forEach((line, i) => text(line, x + inset, baseline + i * lineHeight, size, true));
+              text(quantity, right - inset, baseline, size, true, 'right');
+              y += subtotalHeight;
               rule(x, right, y);
             }
           }

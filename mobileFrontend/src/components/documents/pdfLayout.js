@@ -54,6 +54,7 @@ const encode = value => [...textValue(value)].map(char => charCode(char).toStrin
 export function onePagePdf(layout) {
   const { width, height, commands } = layout;
   const stream = `1 g 0 0 ${width} ${height} re f\n` + commands.map(command => {
+    if (command.kind === 'fillRect') return `q ${number(command.gray)} g ${number(command.x)} ${number(height - command.y - command.height)} ${number(command.width)} ${number(command.height)} re f Q`;
     if (command.kind === 'line') return `0 G 0.4 w ${number(command.x)} ${number(height - command.y)} m ${number(command.x2)} ${number(height - command.y)} l S`;
     const { text, size, bold: isBold, align, x, y } = command;
     const measured = textWidth(text, size, isBold);
@@ -81,6 +82,7 @@ export function onePagePdf(layout) {
 const escapeXml = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 export function onePagePrintHtml({ width, height, commands }) {
   const content = commands.map(command => {
+    if (command.kind === 'fillRect') return `<rect x="${number(command.x)}" y="${number(command.y)}" width="${number(command.width)}" height="${number(command.height)}" fill="rgb(${Math.round(command.gray * 255)},${Math.round(command.gray * 255)},${Math.round(command.gray * 255)})"/>`;
     if (command.kind === 'line') return `<line x1="${number(command.x)}" x2="${number(command.x2)}" y1="${number(command.y)}" y2="${number(command.y)}" stroke="black" stroke-width="0.4"/>`;
     const { text, size, bold: isBold, align, x, y } = command;
     const measured = textWidth(text, size, isBold);
